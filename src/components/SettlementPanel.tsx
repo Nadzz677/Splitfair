@@ -168,10 +168,10 @@ export function SettlementPanel({
                     onTogglePaid(diner.id);
                   }}
                   aria-pressed={diner.paid}
-                  className={`inline-flex min-h-7 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all duration-150 active:scale-[0.97] ${
+                  className={`inline-flex min-h-7 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all duration-150 active:scale-[0.97] ${
                     diner.paid
-                      ? 'bg-emerald-soft text-emerald-ink hover:bg-emerald-soft/80'
-                      : 'border border-sage-border bg-porcelain text-ink-secondary hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary'
+                      ? 'bg-emerald-soft text-emerald-ink shadow-2xs hover:bg-emerald-soft/80'
+                      : 'border border-sage-border bg-porcelain text-ink-secondary shadow-2xs hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary'
                   }`}
                 >
                   {diner.paid ? (
@@ -196,7 +196,7 @@ export function SettlementPanel({
       <button
         type="button"
         onClick={handleCopy}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-primary px-4 text-sm font-semibold text-white shadow-xs transition-all duration-150 hover:bg-emerald-hover active:scale-[0.99]"
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-emerald-active/20 bg-emerald-primary px-5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-emerald-hover hover:shadow-md active:translate-y-0 active:scale-[0.99]"
       >
         {copied ? (
           <>

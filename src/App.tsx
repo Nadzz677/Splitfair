@@ -47,8 +47,6 @@ export default function App() {
   return (
     <div className="sage-studio-bg min-h-screen pb-24 text-ink-primary lg:pb-16">
       <TopUtilityBar
-        roomCode={bill.roomCode}
-        remainingHours={remainingHours}
         currency={bill.currency}
         onCurrencyChange={setCurrency}
         onBlankBill={() => {
@@ -60,6 +58,8 @@ export default function App() {
 
       <main className="mx-auto w-full max-w-[1440px] px-4 pt-5 sm:px-6 lg:px-10">
         <DinerSelectorBar
+          roomCode={bill.roomCode}
+          remainingHours={remainingHours}
           diners={bill.diners}
           activeDinerId={activeDinerId}
           summary={summary}

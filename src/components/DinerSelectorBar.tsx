@@ -7,6 +7,8 @@ import {
 } from '../domain/types';
 
 interface DinerSelectorBarProps {
+  roomCode: string;
+  remainingHours: number;
   diners: Diner[];
   activeDinerId: string;
   summary: BillSummary;
@@ -17,6 +19,8 @@ interface DinerSelectorBarProps {
 }
 
 export function DinerSelectorBar({
+  roomCode,
+  remainingHours,
   diners,
   activeDinerId,
   summary,
@@ -53,9 +57,21 @@ export function DinerSelectorBar({
       className="sticky top-3 z-20 rounded-2xl border border-sage-border bg-porcelain/95 px-4 pt-3.5 pb-3 shadow-sticky backdrop-blur-sm sm:px-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13px] font-medium text-ink-secondary">
-          Select a person, then tap dishes to claim or split
-        </p>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex items-center gap-2 rounded-full border border-sage-border bg-sage-subtle/80 px-3 py-1">
+            <span
+              className="h-1.5 w-1.5 rounded-full bg-emerald-primary"
+              aria-hidden="true"
+            />
+            <p className="font-mono text-[11px] font-medium text-ink-secondary tabular-nums">
+              Table #{roomCode} <span aria-hidden="true">•</span> Auto-clears in{' '}
+              {remainingHours}h
+            </p>
+          </div>
+          <p className="text-[13px] font-medium text-ink-secondary">
+            Select a person, then tap dishes to claim or split
+          </p>
+        </div>
 
         <div
           className="flex flex-wrap items-center gap-2"

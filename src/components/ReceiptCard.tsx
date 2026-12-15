@@ -93,7 +93,7 @@ export function ReceiptCard({
         <button
           type="button"
           onClick={onOpenOcr}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-sage-border bg-sage-subtle/70 px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary active:scale-[0.98]"
+          className="inline-flex min-h-9 items-center gap-2 rounded-full border border-sage-border bg-sage-subtle/75 px-3.5 py-1.5 text-xs font-semibold text-ink-secondary shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary hover:shadow-xs active:translate-y-0 active:scale-[0.98]"
         >
           <Camera className="h-3.5 w-3.5 text-emerald-primary" aria-hidden="true" />
           <span>Scan Receipt (Local OCR)</span>
@@ -103,7 +103,7 @@ export function ReceiptCard({
           type="button"
           onClick={onToggleEditMode}
           aria-pressed={isEditMode}
-          className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors active:scale-[0.98] ${
+          className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs active:translate-y-0 active:scale-[0.98] ${
             isEditMode
               ? 'border-emerald-primary bg-emerald-soft text-emerald-ink'
               : 'border-sage-border bg-porcelain text-ink-secondary hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary'
