@@ -1,4 +1,4 @@
-import { Camera, Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Camera, Check, Download, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { formatMinorUnits, parsePriceToMinorUnits } from '../domain/calculator';
 import {
@@ -18,6 +18,7 @@ interface ReceiptCardProps {
   isEditMode: boolean;
   onToggleEditMode: () => void;
   onOpenOcr: () => void;
+  onOpenExport: () => void;
   onToggleItemClaim: (itemId: string, dinerIdOverride?: string) => void;
   onAddItem: (name: string, amountCents: number) => void;
   onUpdateItem: (itemId: string, name: string, amountCents: number) => void;
@@ -48,6 +49,7 @@ export function ReceiptCard({
   isEditMode,
   onToggleEditMode,
   onOpenOcr,
+  onOpenExport,
   onToggleItemClaim,
   onAddItem,
   onUpdateItem,
@@ -119,22 +121,37 @@ export function ReceiptCard({
       className={`${articleSurfaceClass} px-5 pt-5 pb-8 transition-colors duration-200 sm:px-7 sm:pt-6`}
     >
       {/* Top Receipt Actions & Shareable Style Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <button
-          type="button"
-          onClick={onOpenOcr}
-          className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs active:translate-y-0 active:scale-[0.98] ${
-            isMidnight
-              ? 'border-[#2D3D35] bg-[#1C2520] text-[#E6EDE9] hover:border-[#3D5247] hover:bg-[#232F28]'
-              : 'border-sage-border bg-sage-subtle/75 text-ink-secondary hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary'
-          }`}
-        >
-          <Camera
-            className={`h-3.5 w-3.5 ${isMidnight ? 'text-[#4ADE80]' : 'text-emerald-primary'}`}
-            aria-hidden="true"
-          />
-          <span>Scan Receipt (Local OCR)</span>
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-2.5 print:hidden">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenOcr}
+            className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs active:translate-y-0 active:scale-[0.98] ${
+              isMidnight
+                ? 'border-[#2D3D35] bg-[#1C2520] text-[#E6EDE9] hover:border-[#3D5247] hover:bg-[#232F28]'
+                : 'border-sage-border bg-sage-subtle/75 text-ink-secondary hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary'
+            }`}
+          >
+            <Camera
+              className={`h-3.5 w-3.5 ${isMidnight ? 'text-[#4ADE80]' : 'text-emerald-primary'}`}
+              aria-hidden="true"
+            />
+            <span>Scan Receipt</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenExport}
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs active:translate-y-0 active:scale-[0.98] ${
+              isMidnight
+                ? 'border-[#2D3D35] bg-[#1C2520] text-[#E6EDE9] hover:border-[#3D5247] hover:bg-[#232F28]'
+                : 'border-sage-border bg-porcelain text-ink-secondary hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary'
+            }`}
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Preview / Print</span>
+          </button>
+        </div>
 
         <div className="flex items-center gap-2">
           <div

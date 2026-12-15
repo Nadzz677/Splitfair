@@ -4,6 +4,7 @@ import { EditorialInfoCards } from './components/EditorialInfoCards';
 import { MobileSummaryDrawer } from './components/MobileSummaryDrawer';
 import { OcrModal } from './components/OcrModal';
 import { ReceiptCard } from './components/ReceiptCard';
+import { ReceiptPreviewModal } from './components/ReceiptPreviewModal';
 import { SettlementPanel } from './components/SettlementPanel';
 import { ToastBar } from './components/ToastBar';
 import { TopUtilityBar } from './components/TopUtilityBar';
@@ -47,34 +48,39 @@ export default function App() {
 
   const [isEditMode, setIsEditMode] = useState(false);
   const [isOcrOpen, setIsOcrOpen] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
   return (
     <div className="sage-studio-bg min-h-screen pb-24 text-ink-primary lg:pb-16">
-      <TopUtilityBar
-        currency={bill.currency}
-        onCurrencyChange={setCurrency}
-        onBlankBill={() => {
-          setIsEditMode(false);
-          resetToBlankBill();
-        }}
-        onShareTable={shareTableLink}
-      />
+      <div className="print:hidden">
+        <TopUtilityBar
+          currency={bill.currency}
+          onCurrencyChange={setCurrency}
+          onBlankBill={() => {
+            setIsEditMode(false);
+            resetToBlankBill();
+          }}
+          onShareTable={shareTableLink}
+        />
+      </div>
 
       <main className="mx-auto w-full max-w-[1440px] px-4 pt-5 sm:px-6 lg:px-10">
-        <DinerSelectorBar
-          roomCode={bill.roomCode}
-          remainingHours={remainingHours}
-          diners={bill.diners}
-          activeDinerId={activeDinerId}
-          summary={summary}
-          isEditMode={isEditMode}
-          onSelectDiner={setActiveDinerId}
-          onAddDiner={addDiner}
-          onRenameDiner={renameDiner}
-          onRemoveDiner={removeDiner}
-        />
+        <div className="print:hidden">
+          <DinerSelectorBar
+            roomCode={bill.roomCode}
+            remainingHours={remainingHours}
+            diners={bill.diners}
+            activeDinerId={activeDinerId}
+            summary={summary}
+            isEditMode={isEditMode}
+            onSelectDiner={setActiveDinerId}
+            onAddDiner={addDiner}
+            onRenameDiner={renameDiner}
+            onRemoveDiner={removeDiner}
+          />
+        </div>
 
-        <div className="mt-6 grid items-start gap-7 lg:grid-cols-[1.35fr_0.85fr] xl:gap-9">
+        <div className="mt-6 grid items-start gap-7 lg:grid-cols-[1.35fr_0.85fr] xl:gap-9 print:mt-0 print:block">
           <ReceiptCard
             bill={bill}
             summary={summary}
@@ -82,6 +88,7 @@ export default function App() {
             isEditMode={isEditMode}
             onToggleEditMode={() => setIsEditMode((v) => !v)}
             onOpenOcr={() => setIsOcrOpen(true)}
+            onOpenExport={() => setIsPreviewOpen(true)}
             onToggleItemClaim={toggleItemClaim}
             onAddItem={addItem}
             onUpdateItem={updateItem}
@@ -95,38 +102,51 @@ export default function App() {
             onSetReceiptTheme={setReceiptTheme}
           />
 
-          <SettlementPanel
-            bill={bill}
-            summary={summary}
-            activeDinerId={activeDinerId}
-            qrUrl={qrUrl}
-            qrError={qrError}
-            onSelectDiner={setActiveDinerId}
-            onRenameDiner={renameDiner}
-            onRemoveDiner={removeDiner}
-            onTogglePaid={toggleDinerPaid}
-            onCopySummary={copyChatSummary}
-            onUploadQr={uploadQrImage}
-            onRemoveQr={removeQrImage}
-          />
+          <div className="print:hidden">
+            <SettlementPanel
+              bill={bill}
+              summary={summary}
+              activeDinerId={activeDinerId}
+              qrUrl={qrUrl}
+              qrError={qrError}
+              onSelectDiner={setActiveDinerId}
+              onRenameDiner={renameDiner}
+              onRemoveDiner={removeDiner}
+              onTogglePaid={toggleDinerPaid}
+              onCopySummary={copyChatSummary}
+              onUploadQr={uploadQrImage}
+              onRemoveQr={removeQrImage}
+            />
+          </div>
         </div>
 
-        <EditorialInfoCards />
+        <div className="print:hidden">
+          <EditorialInfoCards />
+        </div>
       </main>
 
-      <MobileSummaryDrawer
-        bill={bill}
-        summary={summary}
-        activeDinerId={activeDinerId}
-        onTogglePaid={toggleDinerPaid}
-        onCopySummary={copyChatSummary}
-      />
+      <div className="print:hidden">
+        <MobileSummaryDrawer
+          bill={bill}
+          summary={summary}
+          activeDinerId={activeDinerId}
+          onTogglePaid={toggleDinerPaid}
+          onCopySummary={copyChatSummary}
+        />
+      </div>
 
       <OcrModal
         isOpen={isOcrOpen}
         currency={bill.currency}
         onClose={() => setIsOcrOpen(false)}
         onImportItems={importOcrItems}
+      />
+
+      <ReceiptPreviewModal
+        isOpen={isPreviewOpen}
+        bill={bill}
+        summary={summary}
+        onClose={() => setIsPreviewOpen(false)}
       />
 
       <ToastBar

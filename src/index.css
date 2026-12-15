@@ -212,3 +212,22 @@
     scroll-behavior: auto !important;
   }
 }
+
+@media print {
+  body {
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .sage-studio-bg {
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+
+  article[aria-label="Digital receipt"] {
+    box-shadow: none !important;
+    max-width: 540px !important;
+    margin: 0 auto !important;
+  }
+}
