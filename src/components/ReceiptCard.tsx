@@ -70,7 +70,7 @@ export function ReceiptCard({
     : isThermal
       ? 'receipt-paper-thermal receipt-serrated-thermal rounded-t-xl border border-b-0 border-[#E5DEC9] text-ink-primary'
       : isBistro
-        ? 'receipt-paper-bistro rounded-2xl border border-[#DDD5C7] text-ink-primary'
+        ? 'receipt-paper-bistro receipt-serrated-bistro rounded-t-2xl border border-b-0 border-[#DDD5C7] text-ink-primary'
         : 'receipt-paper receipt-serrated rounded-t-2xl border border-b-0 border-sage-border text-ink-primary';
 
   const primaryTextClass = isMidnight ? 'text-[#F3F5F2]' : 'text-ink-primary';
@@ -234,13 +234,7 @@ export function ReceiptCard({
 
       {/* Line Items */}
       <div
-        className={`${
-          isThermal
-            ? 'border-t-2 border-double border-[#CFC5B4] pt-2'
-            : isBistro
-              ? 'border-t border-[#E6DFD3] pt-2'
-              : 'receipt-notch-divider pt-2'
-        } divide-y ${dividerClass}`}
+        className={`receipt-notch-divider pt-2 divide-y ${dividerClass}`}
         role="list"
         aria-label="Receipt items"
       >
@@ -457,15 +451,7 @@ export function ReceiptCard({
       </form>
 
       {/* Receipt Totals & Tax Controls */}
-      <div
-        className={`mt-6 space-y-3 pt-5 text-sm ${
-          isThermal
-            ? 'border-t-2 border-double border-[#CFC5B4]'
-            : isBistro
-              ? 'border-t border-[#E6DFD3]'
-              : 'receipt-notch-divider'
-        }`}
-      >
+      <div className="receipt-notch-divider mt-6 space-y-3 pt-5 text-sm">
         <div className={`flex items-center justify-between ${secondaryTextClass}`}>
           <span>Subtotal</span>
           <span className={`font-mono font-medium tabular-nums ${primaryTextClass}`}>

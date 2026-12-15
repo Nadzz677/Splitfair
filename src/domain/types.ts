@@ -149,8 +149,8 @@ export const RECEIPT_THEMES: readonly ReceiptThemeMeta[] = [
   {
     id: 'bistro',
     label: 'Bistro Menu',
-    swatch: '#FDFBF7',
-    swatchBorder: '#B8A99A',
+    swatch: '#F4EFE6',
+    swatchBorder: '#C7BCAA',
   },
   {
     id: 'midnight',
