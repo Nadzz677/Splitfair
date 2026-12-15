@@ -63,20 +63,44 @@ export function SettlementPanel({
     }
   };
 
+  const paidCount = bill.diners.filter((d) => d.paid).length;
+  const allPaid = bill.diners.length > 0 && paidCount === bill.diners.length;
+  const paidPct =
+    bill.diners.length > 0 ? Math.round((paidCount / bill.diners.length) * 100) : 0;
+
   return (
     <aside aria-label="Settlement breakdown" className="space-y-4">
-      {/* Header Row */}
-      <div className="flex items-center justify-between px-0.5">
-        <h2 className="text-[11px] font-bold tracking-[0.1em] text-ink-muted uppercase">
-          Settlement
-        </h2>
-        <span
-          className={`text-xs font-semibold ${
-            allAssigned ? 'text-emerald-ink' : 'text-amber-ink'
-          }`}
-        >
-          {assignmentLabel}
-        </span>
+      {/* Header Row + Live Settlement Progress */}
+      <div className="rounded-2xl border border-sage-border bg-porcelain px-4 py-3 shadow-card">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="text-[11px] font-bold tracking-[0.1em] text-ink-muted uppercase">
+              Settlement
+            </h2>
+            <span
+              className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                allPaid
+                  ? 'bg-emerald-soft text-emerald-ink'
+                  : 'bg-sage-subtle text-ink-secondary'
+              }`}
+            >
+              {allPaid ? 'All Settled' : `${paidCount}/${bill.diners.length} paid`}
+            </span>
+          </div>
+          <span
+            className={`text-xs font-semibold ${
+              allAssigned ? 'text-emerald-ink' : 'text-amber-ink'
+            }`}
+          >
+            {assignmentLabel}
+          </span>
+        </div>
+        <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-sage-subtle">
+          <div
+            className="h-full rounded-full bg-emerald-primary transition-all duration-300"
+            style={{ width: `${paidPct}%` }}
+          />
+        </div>
       </div>
 
       {/* Per-Diner Settlement Cards */}
@@ -85,6 +109,7 @@ export function SettlementPanel({
           const settlement = summary.settlements[diner.id];
           const color = getDinerColor(diner.colorIndex);
           const isActive = diner.id === activeDinerId;
+          const sharePct = Math.round(settlement?.sharePercent ?? 0);
 
           return (
             <div
@@ -99,9 +124,12 @@ export function SettlementPanel({
                   onSelectDiner(diner.id);
                 }
               }}
+              style={{
+                borderLeftColor: isActive ? color.bar : undefined,
+              }}
               className={`cursor-pointer rounded-2xl border bg-porcelain p-4 shadow-card transition-all duration-150 hover:-translate-y-0.5 ${
                 isActive
-                  ? 'border-sage-border-strong ring-1 ring-emerald-primary/15'
+                  ? 'border-l-4 border-sage-border-strong ring-1 ring-emerald-primary/15'
                   : 'border-sage-border'
               }`}
             >
@@ -115,6 +143,11 @@ export function SettlementPanel({
                   <span className="truncate text-[15px] font-semibold text-ink-primary">
                     {diner.name}
                   </span>
+                  {sharePct > 0 && (
+                    <span className="rounded-md bg-sage-subtle px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-muted tabular-nums">
+                      {sharePct}%
+                    </span>
+                  )}
                 </div>
                 <span className="shrink-0 font-mono text-lg font-bold tracking-tight text-ink-primary tabular-nums">
                   {formatMinorUnits(settlement?.totalCents ?? 0, bill.currency)}

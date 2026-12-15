@@ -124,7 +124,7 @@ export function ReceiptCard({
       </div>
 
       {/* Venue Header */}
-      <div className="mt-5 border-b border-dashed border-sage-border-strong pb-5 text-center">
+      <div className="mt-5 pb-5 text-center">
         {isEditMode ? (
           <div className="mx-auto max-w-sm">
             <label htmlFor="venue-name-input" className="sr-only">
@@ -136,22 +136,26 @@ export function ReceiptCard({
               value={bill.venueName}
               maxLength={80}
               onChange={(e) => onSetVenueName(e.target.value)}
-              className="w-full rounded-lg border border-sage-border-strong bg-porcelain px-3 py-1.5 text-center text-base font-bold text-ink-primary"
+              className="w-full rounded-lg border border-sage-border-strong bg-porcelain px-3 py-1.5 text-center font-display text-2xl text-ink-primary"
               placeholder="Restaurant or venue name"
             />
           </div>
         ) : (
-          <h1 className="text-lg font-bold tracking-tight text-ink-primary sm:text-[19px]">
+          <h1 className="font-display text-2xl tracking-tight text-ink-primary sm:text-[30px]">
             {bill.venueName || 'Untitled Table Bill'}
           </h1>
         )}
-        <p className="mt-1 font-mono text-[11px] tracking-wide text-ink-muted tabular-nums">
+        <p className="mt-1 font-mono text-[11px] tracking-wider text-ink-muted uppercase tabular-nums">
           {formatReceiptDate(bill.createdAt)} • {bill.currency}
         </p>
       </div>
 
       {/* Line Items */}
-      <div className="divide-y divide-sage-border/75" role="list" aria-label="Receipt items">
+      <div
+        className="receipt-notch-divider divide-y divide-sage-border/75 pt-2"
+        role="list"
+        aria-label="Receipt items"
+      >
         {bill.items.length === 0 ? (
           <div className="py-10 text-center">
             <p className="text-sm font-medium text-ink-secondary">
@@ -204,10 +208,10 @@ export function ReceiptCard({
                       ? `Claimed by ${activeDiner?.name ?? 'selected person'}. Tap to unclaim.`
                       : `Tap to claim for ${activeDiner?.name ?? 'selected person'}.`
                   }`}
-                  className={`group relative flex w-full items-stretch gap-3 rounded-xl px-2.5 py-2.5 text-left transition-all duration-150 ${
+                  className={`group relative flex w-full items-stretch gap-3 rounded-xl border px-2.5 py-2.5 text-left transition-all duration-150 ${
                     isClaimedByActive
-                      ? 'bg-sage-subtle/60'
-                      : 'hover:bg-sage-subtle/40 active:scale-[0.995]'
+                      ? 'border-sage-border bg-sage-subtle/70 shadow-2xs'
+                      : 'border-transparent hover:bg-sage-subtle/40 active:scale-[0.995]'
                   }`}
                 >
                   {/* Left vertical color-coded claim bar */}
@@ -340,7 +344,7 @@ export function ReceiptCard({
       </form>
 
       {/* Receipt Totals & Tax Controls */}
-      <div className="mt-6 space-y-3 border-t border-sage-border pt-5 text-sm">
+      <div className="receipt-notch-divider mt-6 space-y-3 pt-5 text-sm">
         <div className="flex items-center justify-between text-ink-secondary">
           <span>Subtotal</span>
           <span className="font-mono font-medium text-ink-primary tabular-nums">

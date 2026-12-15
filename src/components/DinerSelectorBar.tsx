@@ -159,7 +159,7 @@ export function DinerSelectorBar({
 
       {/* Live segmented proportional share bar */}
       <div
-        className="mt-3 flex h-1.5 w-full overflow-hidden rounded-full bg-sage-subtle"
+        className="mt-3.5 flex h-2 w-full overflow-hidden rounded-full bg-sage-subtle"
         role="img"
         aria-label={
           summary.assignedSubtotalCents > 0

@@ -92,7 +92,7 @@ export function MobileSummaryDrawer({
         </div>
       )}
 
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2.5">
+      <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}

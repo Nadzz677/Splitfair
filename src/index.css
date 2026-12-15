@@ -3,6 +3,7 @@
 @theme {
   /* Fonts */
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Instrument Serif", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Sage Mist & Porcelain Surfaces */
@@ -62,12 +63,58 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Studio Sage Mist atmosphere */
+.sage-studio-bg {
+  background-color: var(--color-sage-canvas);
+  background-image:
+    radial-gradient(at 15% 5%, rgba(22, 108, 70, 0.055) 0px, transparent 50%),
+    radial-gradient(at 85% 15%, rgba(22, 108, 70, 0.04) 0px, transparent 45%),
+    radial-gradient(rgba(20, 28, 23, 0.045) 1px, transparent 0);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
 /* Tactile porcelain receipt surface with ultra-subtle paper grain */
 .receipt-paper {
   background-color: var(--color-porcelain);
   background-image: radial-gradient(rgba(20, 28, 23, 0.018) 1px, transparent 0);
   background-size: 16px 16px;
   box-shadow: var(--shadow-receipt);
+}
+
+/* Perforated receipt tear divider with side cutouts */
+.receipt-notch-divider {
+  position: relative;
+  border-top: 1px dashed var(--color-sage-border-strong);
+}
+
+.receipt-notch-divider::before,
+.receipt-notch-divider::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background-color: var(--color-sage-canvas);
+  border: 1px solid var(--color-sage-border);
+}
+
+.receipt-notch-divider::before {
+  left: -29px;
+}
+
+.receipt-notch-divider::after {
+  right: -29px;
+}
+
+@media (min-width: 640px) {
+  .receipt-notch-divider::before {
+    left: -37px;
+  }
+
+  .receipt-notch-divider::after {
+    right: -37px;
+  }
 }
 
 /* Crisp serrated / perforated bottom receipt edge */

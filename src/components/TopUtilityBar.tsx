@@ -32,17 +32,29 @@ export function TopUtilityBar({
   };
 
   return (
-    <header className="w-full border-b border-sage-border bg-porcelain/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <div className="flex items-center gap-2">
+    <header className="w-full border-b border-sage-border bg-porcelain/90 backdrop-blur-md">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-10">
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
+          <div className="flex items-center gap-2.5">
             <span
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-emerald-primary text-xs font-bold text-white shadow-xs"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-primary text-white shadow-xs"
               aria-hidden="true"
             >
-              S
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-4.5 w-4.5"
+              >
+                <path d="M4 3v18l3-2 3 2 2-1.5" />
+                <path d="M20 3v18l-3-2-3 2-2-1.5" />
+                <path d="M12 3v18" strokeDasharray="2 2.5" />
+              </svg>
             </span>
-            <span className="text-[17px] font-bold tracking-tight text-ink-primary">
+            <span className="text-[18px] font-bold tracking-tight text-ink-primary">
               SplitFair
             </span>
           </div>
@@ -50,10 +62,16 @@ export function TopUtilityBar({
             className="hidden h-4 w-px bg-sage-border sm:inline-block"
             aria-hidden="true"
           />
-          <p className="font-mono text-xs text-ink-muted tabular-nums">
-            Table #{roomCode} <span aria-hidden="true">•</span> Auto-clears in{' '}
-            {remainingHours}h
-          </p>
+          <div className="inline-flex items-center gap-2 rounded-full border border-sage-border bg-sage-subtle/70 px-3 py-1">
+            <span
+              className="h-1.5 w-1.5 rounded-full bg-emerald-primary"
+              aria-hidden="true"
+            />
+            <p className="font-mono text-[11px] font-medium text-ink-secondary tabular-nums">
+              Table #{roomCode} <span aria-hidden="true">•</span> Auto-clears in{' '}
+              {remainingHours}h
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">

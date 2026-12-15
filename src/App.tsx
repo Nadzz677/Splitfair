@@ -45,7 +45,7 @@ export default function App() {
   const [isOcrOpen, setIsOcrOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-sage-canvas pb-24 text-ink-primary lg:pb-16">
+    <div className="sage-studio-bg min-h-screen pb-24 text-ink-primary lg:pb-16">
       <TopUtilityBar
         roomCode={bill.roomCode}
         remainingHours={remainingHours}
@@ -58,7 +58,7 @@ export default function App() {
         onShareTable={shareTableLink}
       />
 
-      <main className="mx-auto max-w-5xl px-4 pt-5 sm:px-6">
+      <main className="mx-auto w-full max-w-[1440px] px-4 pt-5 sm:px-6 lg:px-10">
         <DinerSelectorBar
           diners={bill.diners}
           activeDinerId={activeDinerId}
@@ -69,7 +69,7 @@ export default function App() {
           onRemoveDiner={removeDiner}
         />
 
-        <div className="mt-6 grid items-start gap-7 lg:grid-cols-[1.28fr_0.92fr]">
+        <div className="mt-6 grid items-start gap-7 lg:grid-cols-[1.35fr_0.85fr] xl:gap-9">
           <ReceiptCard
             bill={bill}
             summary={summary}
