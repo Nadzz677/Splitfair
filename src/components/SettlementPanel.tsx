@@ -25,6 +25,7 @@ interface SettlementPanelProps {
   qrError: string | null;
   onSelectDiner: (id: string) => void;
   onRenameDiner: (id: string, name: string) => void;
+  onRemoveDiner: (id: string) => void;
   onTogglePaid: (id: string) => void;
   onCopySummary: () => Promise<boolean>;
   onUploadQr: (file: File) => Promise<boolean>;
@@ -39,6 +40,7 @@ export function SettlementPanel({
   qrError,
   onSelectDiner,
   onRenameDiner,
+  onRemoveDiner,
   onTogglePaid,
   onCopySummary,
   onUploadQr,
@@ -181,10 +183,25 @@ export function SettlementPanel({
                           setDraftDinerName(diner.name);
                         }}
                         aria-label={`Rename ${diner.name}`}
+                        title={`Rename ${diner.name}`}
                         className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-sage-subtle hover:text-ink-primary"
                       >
                         <Pencil className="h-3 w-3" aria-hidden="true" />
                       </button>
+                      {bill.diners.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onRemoveDiner(diner.id);
+                          }}
+                          aria-label={`Remove ${diner.name}`}
+                          title={`Remove ${diner.name}`}
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-sage-subtle hover:text-amber-ink"
+                        >
+                          <Trash2 className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      )}
                     </>
                   )}
                   {sharePct > 0 && (

@@ -99,6 +99,7 @@ export default function App() {
             qrError={qrError}
             onSelectDiner={setActiveDinerId}
             onRenameDiner={renameDiner}
+            onRemoveDiner={removeDiner}
             onTogglePaid={toggleDinerPaid}
             onCopySummary={copyChatSummary}
             onUploadQr={uploadQrImage}
