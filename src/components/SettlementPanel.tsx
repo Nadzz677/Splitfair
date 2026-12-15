@@ -1,0 +1,282 @@
+import {
+  Check,
+  ChevronDown,
+  Circle,
+  Copy,
+  QrCode,
+  ShieldCheck,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { useRef, useState } from 'react';
+import { formatMinorUnits } from '../domain/calculator';
+import {
+  getDinerColor,
+  type BillState,
+  type BillSummary,
+} from '../domain/types';
+
+interface SettlementPanelProps {
+  bill: BillState;
+  summary: BillSummary;
+  activeDinerId: string;
+  qrUrl: string | null;
+  qrError: string | null;
+  onSelectDiner: (id: string) => void;
+  onTogglePaid: (id: string) => void;
+  onCopySummary: () => Promise<boolean>;
+  onUploadQr: (file: File) => Promise<boolean>;
+  onRemoveQr: () => Promise<void>;
+}
+
+export function SettlementPanel({
+  bill,
+  summary,
+  activeDinerId,
+  qrUrl,
+  qrError,
+  onSelectDiner,
+  onTogglePaid,
+  onCopySummary,
+  onUploadQr,
+  onRemoveQr,
+}: SettlementPanelProps) {
+  const [copied, setCopied] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
+  const qrInputRef = useRef<HTMLInputElement | null>(null);
+
+  const allAssigned =
+    summary.totalItemCount > 0 && summary.unassignedItemCount === 0;
+
+  const assignmentLabel =
+    summary.totalItemCount === 0
+      ? 'No items yet'
+      : allAssigned
+        ? `All ${summary.totalItemCount} ${summary.totalItemCount === 1 ? 'item' : 'items'} assigned`
+        : `${summary.assignedItemCount} of ${summary.totalItemCount} items assigned`;
+
+  const handleCopy = async () => {
+    const ok = await onCopySummary();
+    if (ok) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  return (
+    <aside aria-label="Settlement breakdown" className="space-y-4">
+      {/* Header Row */}
+      <div className="flex items-center justify-between px-0.5">
+        <h2 className="text-[11px] font-bold tracking-[0.1em] text-ink-muted uppercase">
+          Settlement
+        </h2>
+        <span
+          className={`text-xs font-semibold ${
+            allAssigned ? 'text-emerald-ink' : 'text-amber-ink'
+          }`}
+        >
+          {assignmentLabel}
+        </span>
+      </div>
+
+      {/* Per-Diner Settlement Cards */}
+      <div className="space-y-3">
+        {bill.diners.map((diner) => {
+          const settlement = summary.settlements[diner.id];
+          const color = getDinerColor(diner.colorIndex);
+          const isActive = diner.id === activeDinerId;
+
+          return (
+            <div
+              key={diner.id}
+              role="button"
+              tabIndex={0}
+              aria-pressed={isActive}
+              onClick={() => onSelectDiner(diner.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectDiner(diner.id);
+                }
+              }}
+              className={`cursor-pointer rounded-2xl border bg-porcelain p-4 shadow-card transition-all duration-150 hover:-translate-y-0.5 ${
+                isActive
+                  ? 'border-sage-border-strong ring-1 ring-emerald-primary/15'
+                  : 'border-sage-border'
+              }`}
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: color.dot }}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate text-[15px] font-semibold text-ink-primary">
+                    {diner.name}
+                  </span>
+                </div>
+                <span className="shrink-0 font-mono text-lg font-bold tracking-tight text-ink-primary tabular-nums">
+                  {formatMinorUnits(settlement?.totalCents ?? 0, bill.currency)}
+                </span>
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono text-[11px] text-ink-muted tabular-nums">
+                  {formatMinorUnits(settlement?.baseCents ?? 0, bill.currency)} +{' '}
+                  {formatMinorUnits(settlement?.taxSvcCents ?? 0, bill.currency)}{' '}
+                  tax/svc
+                </p>
+
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onTogglePaid(diner.id);
+                  }}
+                  aria-pressed={diner.paid}
+                  className={`inline-flex min-h-7 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all duration-150 active:scale-[0.97] ${
+                    diner.paid
+                      ? 'bg-emerald-soft text-emerald-ink hover:bg-emerald-soft/80'
+                      : 'border border-sage-border bg-porcelain text-ink-secondary hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary'
+                  }`}
+                >
+                  {diner.paid ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Paid</span>
+                    </>
+                  ) : (
+                    <>
+                      <Circle className="h-3 w-3 text-ink-muted" aria-hidden="true" />
+                      <span>Mark paid</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Primary Chat Copy CTA */}
+      <button
+        type="button"
+        onClick={handleCopy}
+        className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-primary px-4 text-sm font-semibold text-white shadow-xs transition-all duration-150 hover:bg-emerald-hover active:scale-[0.99]"
+      >
+        {copied ? (
+          <>
+            <Check className="h-4 w-4" aria-hidden="true" />
+            <span>Copied for Chat!</span>
+          </>
+        ) : (
+          <>
+            <Copy className="h-4 w-4" aria-hidden="true" />
+            <span>Copy Summary for Chat</span>
+          </>
+        )}
+      </button>
+
+      {/* Collapsible Host DuitNow / Bank QR Drawer */}
+      <div className="overflow-hidden rounded-2xl border border-sage-border bg-porcelain shadow-card">
+        <button
+          type="button"
+          onClick={() => setQrOpen((v) => !v)}
+          aria-expanded={qrOpen}
+          className="flex w-full items-center justify-between px-4 py-3.5 text-left transition-colors hover:bg-sage-subtle/50"
+        >
+          <span className="flex items-center gap-2 text-xs font-semibold text-ink-primary">
+            <QrCode className="h-4 w-4 text-emerald-primary" aria-hidden="true" />
+            <span>Host DuitNow / Bank QR</span>
+          </span>
+          <ChevronDown
+            className={`h-4 w-4 text-ink-muted transition-transform duration-200 ${
+              qrOpen ? 'rotate-180' : ''
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+
+        {qrOpen && (
+          <div className="border-t border-sage-border px-4 pt-4 pb-4">
+            <input
+              ref={qrInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void onUploadQr(file);
+                e.target.value = '';
+              }}
+            />
+
+            {qrUrl ? (
+              <div className="space-y-3">
+                <div className="flex justify-center rounded-xl border border-sage-border bg-sage-subtle/40 p-4">
+                  <img
+                    src={qrUrl}
+                    alt="Host payment QR code"
+                    className="max-h-60 rounded-lg object-contain"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => qrInputRef.current?.click()}
+                    className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-sage-border bg-porcelain px-3 text-xs font-semibold text-ink-primary hover:bg-sage-subtle"
+                  >
+                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Replace QR</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void onRemoveQr()}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-sage-border bg-porcelain px-3 text-xs font-medium text-ink-secondary hover:bg-sage-subtle hover:text-amber-ink"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Remove</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => qrInputRef.current?.click()}
+                className="flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-sage-border-strong bg-sage-subtle/40 px-4 py-7 text-center transition-colors hover:border-emerald-primary/50 hover:bg-sage-subtle"
+              >
+                <Upload className="h-5 w-5 text-emerald-primary" aria-hidden="true" />
+                <p className="mt-2 text-xs font-semibold text-ink-primary">
+                  Upload your DuitNow or Bank QR image
+                </p>
+                <p className="mt-0.5 text-[11px] text-ink-muted">
+                  PNG, JPEG, or WebP up to 2 MB
+                </p>
+              </button>
+            )}
+
+            {qrError && (
+              <p
+                role="alert"
+                className="mt-2.5 rounded-lg bg-amber-soft px-3 py-2 text-[11px] font-medium text-amber-ink"
+              >
+                {qrError}
+              </p>
+            )}
+
+            <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-ink-muted">
+              <ShieldCheck
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-primary"
+                aria-hidden="true"
+              />
+              <span>
+                Saved locally in this browser for 24h so diners can scan your screen. Never embedded in shared URLs.
+              </span>
+            </p>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}
