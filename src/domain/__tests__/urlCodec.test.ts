@@ -120,4 +120,22 @@ describe('urlCodec', () => {
     expect(decoded.bill?.serviceChargeEnabled).toBe(false);
     expect(decoded.bill?.sstEnabled).toBe(false);
   });
+
+  it('round-trips discount, paidByDinerId, and paymentNote through URL hash', () => {
+    const sample = createSampleBill(1_700_000_000_000);
+    sample.discountEnabled = true;
+    sample.discountType = 'fixed';
+    sample.discountValue = 1500;
+    sample.paidByDinerId = 'd-daniel';
+    sample.paymentNote = 'Maybank 1621-0000 • Daniel';
+
+    const hash = encodeBillToHash(sample);
+    const decoded = decodeBillFromHash(hash);
+
+    expect(decoded.bill?.discountEnabled).toBe(true);
+    expect(decoded.bill?.discountType).toBe('fixed');
+    expect(decoded.bill?.discountValue).toBe(1500);
+    expect(decoded.bill?.paidByDinerId).toBe('d-daniel');
+    expect(decoded.bill?.paymentNote).toBe('Maybank 1621-0000 • Daniel');
+  });
 });

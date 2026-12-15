@@ -26,6 +26,8 @@ interface SettlementPanelProps {
   onSelectDiner: (id: string) => void;
   onRenameDiner: (id: string, name: string) => void;
   onRemoveDiner: (id: string) => void;
+  onSetPaidByDinerId: (id: string | null) => void;
+  onSetPaymentNote: (note: string) => void;
   onTogglePaid: (id: string) => void;
   onCopySummary: () => Promise<boolean>;
   onUploadQr: (file: File) => Promise<boolean>;
@@ -41,6 +43,8 @@ export function SettlementPanel({
   onSelectDiner,
   onRenameDiner,
   onRemoveDiner,
+  onSetPaidByDinerId,
+  onSetPaymentNote,
   onTogglePaid,
   onCopySummary,
   onUploadQr,
@@ -70,16 +74,20 @@ export function SettlementPanel({
     }
   };
 
-  const paidCount = bill.diners.filter((d) => d.paid).length;
+  const hostDiner =
+    bill.diners.find((d) => d.id === bill.paidByDinerId) ?? null;
+  const paidCount = bill.diners.filter(
+    (d) => d.paid || d.id === hostDiner?.id,
+  ).length;
   const allPaid = bill.diners.length > 0 && paidCount === bill.diners.length;
   const paidPct =
     bill.diners.length > 0 ? Math.round((paidCount / bill.diners.length) * 100) : 0;
 
   return (
     <aside aria-label="Settlement breakdown" className="space-y-4">
-      {/* Header Row + Live Settlement Progress */}
-      <div className="rounded-2xl border border-sage-border bg-porcelain px-4 py-3 shadow-card">
-        <div className="flex items-center justify-between gap-2">
+      {/* Header Row + Paid By Selector + Live Settlement Progress */}
+      <div className="rounded-2xl border border-sage-border bg-porcelain px-4 py-3.5 shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <h2 className="text-[11px] font-bold tracking-[0.1em] text-ink-muted uppercase">
               Settlement
@@ -102,6 +110,29 @@ export function SettlementPanel({
             {assignmentLabel}
           </span>
         </div>
+
+        <div className="mt-2.5 flex items-center justify-between gap-2">
+          <label
+            htmlFor="paid-by-select"
+            className="text-[11px] font-medium text-ink-muted"
+          >
+            Paid by
+          </label>
+          <select
+            id="paid-by-select"
+            value={bill.paidByDinerId ?? ''}
+            onChange={(e) => onSetPaidByDinerId(e.target.value || null)}
+            className="h-7 rounded-full border border-sage-border bg-sage-subtle/60 px-2.5 text-xs font-semibold text-ink-primary transition-colors hover:border-sage-border-strong"
+          >
+            <option value="">No host selected</option>
+            {bill.diners.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-sage-subtle">
           <div
             className="h-full rounded-full bg-emerald-primary transition-all duration-300"
@@ -216,37 +247,57 @@ export function SettlementPanel({
               </div>
 
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                <p className="font-mono text-[11px] text-ink-muted tabular-nums">
-                  {formatMinorUnits(settlement?.baseCents ?? 0, bill.currency)} +{' '}
-                  {formatMinorUnits(settlement?.taxSvcCents ?? 0, bill.currency)}{' '}
-                  tax/svc
-                </p>
+                <div className="space-y-0.5">
+                  <p className="font-mono text-[11px] text-ink-muted tabular-nums">
+                    {formatMinorUnits(settlement?.baseCents ?? 0, bill.currency)}
+                    {(settlement?.discountCents ?? 0) > 0 &&
+                      ` - ${formatMinorUnits(settlement?.discountCents ?? 0, bill.currency)} disc`}
+                    {' + '}
+                    {formatMinorUnits(settlement?.taxSvcCents ?? 0, bill.currency)}{' '}
+                    tax/svc
+                  </p>
+                  {hostDiner &&
+                    hostDiner.id !== diner.id &&
+                    !diner.paid &&
+                    (settlement?.totalCents ?? 0) > 0 && (
+                      <p className="text-[11px] font-medium text-ink-secondary">
+                        Owes {hostDiner.name}
+                      </p>
+                    )}
+                </div>
 
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onTogglePaid(diner.id);
-                  }}
-                  aria-pressed={diner.paid}
-                  className={`inline-flex min-h-7 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all duration-150 active:scale-[0.97] ${
-                    diner.paid
-                      ? 'bg-emerald-soft text-emerald-ink shadow-2xs hover:bg-emerald-soft/80'
-                      : 'border border-sage-border bg-porcelain text-ink-secondary shadow-2xs hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary'
-                  }`}
-                >
-                  {diner.paid ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Paid</span>
-                    </>
-                  ) : (
-                    <>
-                      <Circle className="h-3 w-3 text-ink-muted" aria-hidden="true" />
-                      <span>Mark paid</span>
-                    </>
-                  )}
-                </button>
+                {hostDiner?.id === diner.id ? (
+                  <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full bg-emerald-soft px-3 py-1 text-xs font-semibold text-emerald-ink">
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Host • Paid</span>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onTogglePaid(diner.id);
+                    }}
+                    aria-pressed={diner.paid}
+                    className={`inline-flex min-h-7 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all duration-150 active:scale-[0.97] ${
+                      diner.paid
+                        ? 'bg-emerald-soft text-emerald-ink shadow-2xs hover:bg-emerald-soft/80'
+                        : 'border border-sage-border bg-porcelain text-ink-secondary shadow-2xs hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary'
+                    }`}
+                  >
+                    {diner.paid ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Paid</span>
+                      </>
+                    ) : (
+                      <>
+                        <Circle className="h-3 w-3 text-ink-muted" aria-hidden="true" />
+                        <span>Mark paid</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           );
@@ -305,6 +356,28 @@ export function SettlementPanel({
                 e.target.value = '';
               }}
             />
+
+            {/* Optional Pay-To Bank / DuitNow Transfer Note */}
+            <div className="mb-3.5">
+              <label
+                htmlFor="payment-note-input"
+                className="block text-[11px] font-semibold text-ink-secondary"
+              >
+                Bank / DuitNow Account Note (optional)
+              </label>
+              <input
+                id="payment-note-input"
+                type="text"
+                value={bill.paymentNote}
+                maxLength={120}
+                onChange={(e) => onSetPaymentNote(e.target.value)}
+                placeholder="e.g. Maybank 1621-xxxx-xxxx • Nad"
+                className="mt-1.5 h-9 w-full rounded-lg border border-sage-border bg-sage-subtle/40 px-3 text-xs font-medium text-ink-primary placeholder:text-ink-muted focus:border-emerald-primary/50 focus:bg-porcelain"
+              />
+              <p className="mt-1 text-[10px] text-ink-muted">
+                Included automatically in Copy Summary for Chat &amp; shared links.
+              </p>
+            </div>
 
             {qrUrl ? (
               <div className="space-y-3">

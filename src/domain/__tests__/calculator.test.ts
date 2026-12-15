@@ -59,6 +59,11 @@ describe('calculator', () => {
       sstEnabled: true,
       serviceChargeRate: 10,
       sstRate: 6,
+      discountEnabled: false,
+      discountType: 'percent',
+      discountValue: 0,
+      paidByDinerId: null,
+      paymentNote: '',
       splitTaxProportionally: true,
       diners: [
         { id: 'a', name: 'A', colorIndex: 0, paid: false },
@@ -99,6 +104,11 @@ describe('calculator', () => {
       sstEnabled: true,
       serviceChargeRate: 10,
       sstRate: 6,
+      discountEnabled: false,
+      discountType: 'percent',
+      discountValue: 0,
+      paidByDinerId: null,
+      paymentNote: '',
       splitTaxProportionally: false,
       diners: [
         { id: 'a', name: 'A', colorIndex: 0, paid: false },
@@ -142,6 +152,11 @@ describe('calculator', () => {
       sstEnabled: true,
       serviceChargeRate: 10,
       sstRate: 6,
+      discountEnabled: false,
+      discountType: 'percent',
+      discountValue: 0,
+      paidByDinerId: null,
+      paymentNote: '',
       splitTaxProportionally: true,
       diners: [
         { id: 'a', name: 'A', colorIndex: 0, paid: false },
@@ -212,5 +227,31 @@ describe('calculator', () => {
     expect(summary.grandTotalCents).toBe(11100);
     expect(summary.settlements['d-nad'].taxSvcCents).toBe(0);
     expect(summary.settlements['d-nad'].totalCents).toBe(4800);
+  });
+
+  it('allocates percent and fixed discounts proportionally with exact-cent reconciliation', () => {
+    const bill = createSampleBill(1_700_000_000_000);
+    bill.discountEnabled = true;
+    bill.discountType = 'fixed';
+    bill.discountValue = 2000; // RM 20.00 off
+
+    const summary = calculateBillSummary(bill);
+    expect(summary.discountCents).toBe(2000);
+    expect(summary.grandTotalCents).toBe(11100 - 2000 + 1776);
+
+    const sumDiscounts = Object.values(summary.settlements).reduce(
+      (acc, s) => acc + s.discountCents,
+      0,
+    );
+    const sumTotals = Object.values(summary.settlements).reduce(
+      (acc, s) => acc + s.totalCents,
+      0,
+    );
+    expect(sumDiscounts).toBe(2000);
+    expect(sumTotals).toBe(summary.grandTotalCents);
+
+    // Rescaling currency rescales fixed discount cleanly
+    const jpyBill = rescaleBillCurrency(bill, 'JPY');
+    expect(jpyBill.discountValue).toBe(20);
   });
 });

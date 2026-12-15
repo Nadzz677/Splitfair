@@ -35,6 +35,13 @@ export default function App() {
     setSstRate,
     toggleServiceCharge,
     toggleSst,
+    toggleDiscount,
+    setDiscountType,
+    setDiscountValue,
+    setPaidByDinerId,
+    setPaymentNote,
+    splitAllEvenly,
+    loadSampleBill,
     toggleSplitTaxProportionally,
     setVenueName,
     resetToBlankBill,
@@ -77,6 +84,8 @@ export default function App() {
             onAddDiner={addDiner}
             onRenameDiner={renameDiner}
             onRemoveDiner={removeDiner}
+            onSplitAllEvenly={splitAllEvenly}
+            hasItems={bill.items.length > 0}
           />
         </div>
 
@@ -98,6 +107,9 @@ export default function App() {
             onSetSstRate={setSstRate}
             onToggleServiceCharge={toggleServiceCharge}
             onToggleSst={toggleSst}
+            onToggleDiscount={toggleDiscount}
+            onSetDiscountType={setDiscountType}
+            onSetDiscountValue={setDiscountValue}
             onToggleSplitTaxProportionally={toggleSplitTaxProportionally}
             onSetReceiptTheme={setReceiptTheme}
           />
@@ -112,6 +124,8 @@ export default function App() {
               onSelectDiner={setActiveDinerId}
               onRenameDiner={renameDiner}
               onRemoveDiner={removeDiner}
+              onSetPaidByDinerId={setPaidByDinerId}
+              onSetPaymentNote={setPaymentNote}
               onTogglePaid={toggleDinerPaid}
               onCopySummary={copyChatSummary}
               onUploadQr={uploadQrImage}
@@ -121,7 +135,7 @@ export default function App() {
         </div>
 
         <div className="print:hidden">
-          <EditorialInfoCards />
+          <EditorialInfoCards onLoadSampleBill={loadSampleBill} />
         </div>
       </main>
 

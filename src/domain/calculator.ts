@@ -78,6 +78,10 @@ export function rescaleBillCurrency(
   return {
     ...bill,
     currency: nextCurrency,
+    discountValue:
+      bill.discountType === 'fixed'
+        ? Math.max(0, Math.round(bill.discountValue * factor))
+        : bill.discountValue,
     items: bill.items.map((item) => ({
       ...item,
       amountCents: Math.max(0, Math.round(item.amountCents * factor)),
@@ -180,12 +184,32 @@ export function calculateBillSummary(bill: BillState): BillSummary {
     ? Math.min(50, Math.max(0, bill.sstRate || 0))
     : 0;
 
+  let discountCents = 0;
+  if (bill.discountEnabled && subtotalCents > 0) {
+    if (bill.discountType === 'percent') {
+      const pct = Math.min(100, Math.max(0, bill.discountValue || 0));
+      discountCents = Math.min(subtotalCents, Math.round((subtotalCents * pct) / 100));
+    } else {
+      discountCents = Math.min(
+        subtotalCents,
+        Math.max(0, Math.round(bill.discountValue || 0)),
+      );
+    }
+  }
+
   const serviceChargeCents = Math.round((subtotalCents * clampedSvcRate) / 100);
   const sstCents = Math.round((subtotalCents * clampedSstRate) / 100);
   const totalTaxSvcCents = serviceChargeCents + sstCents;
-  const grandTotalCents = subtotalCents + totalTaxSvcCents;
+  const grandTotalCents = Math.max(0, subtotalCents - discountCents + totalTaxSvcCents);
 
-  // Allocate tax/svc proportional to assigned fraction of subtotal
+  // Allocate discount & tax/svc proportional to assigned fraction of subtotal
+  const allocatableDiscountCents =
+    subtotalCents === 0
+      ? 0
+      : assignedSubtotalCents === subtotalCents
+        ? discountCents
+        : Math.round((discountCents * assignedSubtotalCents) / subtotalCents);
+
   const allocatableTaxSvcCents =
     subtotalCents === 0
       ? 0
@@ -193,19 +217,27 @@ export function calculateBillSummary(bill: BillState): BillSummary {
         ? totalTaxSvcCents
         : Math.round((totalTaxSvcCents * assignedSubtotalCents) / subtotalCents);
 
-  const weights = bill.diners.map((diner) => {
+  const proportionalWeights = bill.diners.map((diner) =>
+    Math.max(0, baseCentsByDiner.get(diner.id) ?? 0),
+  );
+  const taxWeights = bill.diners.map((diner) => {
     const base = baseCentsByDiner.get(diner.id) ?? 0;
     if (base <= 0) return 0;
     return bill.splitTaxProportionally ? base : 1;
   });
 
-  const taxShares = distributeByWeights(allocatableTaxSvcCents, weights);
+  const discountShares = distributeByWeights(
+    allocatableDiscountCents,
+    proportionalWeights,
+  );
+  const taxShares = distributeByWeights(allocatableTaxSvcCents, taxWeights);
 
   const settlements: Record<string, DinerSettlement> = Object.create(null);
   bill.diners.forEach((diner, idx) => {
     const baseCents = baseCentsByDiner.get(diner.id) ?? 0;
+    const dinerDiscountCents = Math.min(baseCents, discountShares[idx] ?? 0);
     const taxSvcCents = taxShares[idx] ?? 0;
-    const totalCents = baseCents + taxSvcCents;
+    const totalCents = Math.max(0, baseCents - dinerDiscountCents + taxSvcCents);
     const sharePercent =
       assignedSubtotalCents > 0
         ? (baseCents / assignedSubtotalCents) * 100
@@ -214,6 +246,7 @@ export function calculateBillSummary(bill: BillState): BillSummary {
     settlements[diner.id] = {
       dinerId: diner.id,
       baseCents,
+      discountCents: dinerDiscountCents,
       taxSvcCents,
       totalCents,
       sharePercent,
@@ -225,6 +258,7 @@ export function calculateBillSummary(bill: BillState): BillSummary {
     subtotalCents,
     assignedSubtotalCents,
     unassignedSubtotalCents,
+    discountCents,
     serviceChargeCents,
     sstCents,
     totalTaxSvcCents,

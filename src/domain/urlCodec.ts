@@ -9,6 +9,7 @@ import {
   type BillState,
   type CurrencyCode,
   type Diner,
+  type DiscountType,
   type LineItem,
   type ReceiptTheme,
 } from './types';
@@ -45,6 +46,11 @@ interface CompactBill {
   sste?: boolean;
   sc: number;
   sst: number;
+  de?: boolean;
+  dt?: DiscountType;
+  dv?: number;
+  pb?: string | null;
+  pn?: string;
   sp: boolean;
   d: CompactDiner[];
   it: CompactItem[];
@@ -189,6 +195,29 @@ export function validateAndSanitizeBill(raw: unknown): BillState | null {
       ? (rawTheme as ReceiptTheme)
       : 'classic';
 
+  const rawDiscountType = obj.dt ?? obj.discountType;
+  const discountType: DiscountType =
+    rawDiscountType === 'fixed' ? 'fixed' : 'percent';
+  const rawDiscountVal =
+    typeof obj.dv === 'number'
+      ? obj.dv
+      : typeof obj.discountValue === 'number'
+        ? obj.discountValue
+        : 0;
+  const discountValue = Number.isFinite(rawDiscountVal)
+    ? discountType === 'percent'
+      ? Math.round(Math.min(100, Math.max(0, rawDiscountVal)) * 10) / 10
+      : Math.min(1_000_000_000, Math.max(0, Math.round(rawDiscountVal)))
+    : 0;
+
+  const rawPaidBy = obj.pb ?? obj.paidByDinerId;
+  const paidByDinerId =
+    typeof rawPaidBy === 'string' && seenDinerIds.has(rawPaidBy)
+      ? rawPaidBy
+      : null;
+
+  const paymentNote = sanitizePlainText(obj.pn ?? obj.paymentNote, 120, '');
+
   return {
     version: 1,
     roomCode: sanitizePlainText(obj.rc ?? obj.roomCode, MAX_ROOM_CODE_LENGTH, '842'),
@@ -200,6 +229,11 @@ export function validateAndSanitizeBill(raw: unknown): BillState | null {
     sstEnabled: Boolean(obj.sste ?? obj.sstEnabled ?? true),
     serviceChargeRate: clampRate(obj.sc ?? obj.serviceChargeRate, 0),
     sstRate: clampRate(obj.sst ?? obj.sstRate, 0),
+    discountEnabled: Boolean(obj.de ?? obj.discountEnabled ?? false),
+    discountType,
+    discountValue,
+    paidByDinerId,
+    paymentNote,
     splitTaxProportionally: Boolean(obj.sp ?? obj.splitTaxProportionally ?? true),
     diners,
     items,
@@ -213,11 +247,20 @@ export function encodeBillToHash(bill: BillState): string {
     vn: bill.venueName,
     ca: bill.createdAt,
     cur: bill.currency,
-    rt: bill.receiptTheme,
-    sce: bill.serviceChargeEnabled,
-    sste: bill.sstEnabled,
+    ...(bill.receiptTheme !== 'classic' ? { rt: bill.receiptTheme } : {}),
+    ...(bill.serviceChargeEnabled ? {} : { sce: false }),
+    ...(bill.sstEnabled ? {} : { sste: false }),
     sc: bill.serviceChargeRate,
     sst: bill.sstRate,
+    ...(bill.discountEnabled
+      ? {
+          de: true,
+          dt: bill.discountType,
+          dv: bill.discountValue,
+        }
+      : {}),
+    ...(bill.paidByDinerId ? { pb: bill.paidByDinerId } : {}),
+    ...(bill.paymentNote ? { pn: bill.paymentNote } : {}),
     sp: bill.splitTaxProportionally,
     d: bill.diners.map((d) => ({
       id: d.id,

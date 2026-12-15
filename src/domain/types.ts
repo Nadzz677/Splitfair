@@ -160,6 +160,8 @@ export const RECEIPT_THEMES: readonly ReceiptThemeMeta[] = [
   },
 ] as const;
 
+export type DiscountType = 'percent' | 'fixed';
+
 export interface BillState {
   version: 1;
   roomCode: string;
@@ -171,6 +173,11 @@ export interface BillState {
   sstEnabled: boolean;
   serviceChargeRate: number;
   sstRate: number;
+  discountEnabled: boolean;
+  discountType: DiscountType;
+  discountValue: number;
+  paidByDinerId: string | null;
+  paymentNote: string;
   splitTaxProportionally: boolean;
   diners: Diner[];
   items: LineItem[];
@@ -179,6 +186,7 @@ export interface BillState {
 export interface DinerSettlement {
   dinerId: string;
   baseCents: number;
+  discountCents: number;
   taxSvcCents: number;
   totalCents: number;
   sharePercent: number;
@@ -189,6 +197,7 @@ export interface BillSummary {
   subtotalCents: number;
   assignedSubtotalCents: number;
   unassignedSubtotalCents: number;
+  discountCents: number;
   serviceChargeCents: number;
   sstCents: number;
   totalTaxSvcCents: number;

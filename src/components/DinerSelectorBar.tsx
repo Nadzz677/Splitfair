@@ -1,4 +1,4 @@
-import { Plus, X } from 'lucide-react';
+import { Plus, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   getDinerColor,
@@ -17,6 +17,8 @@ interface DinerSelectorBarProps {
   onAddDiner: (name: string) => void;
   onRenameDiner: (id: string, name: string) => void;
   onRemoveDiner: (id: string) => void;
+  onSplitAllEvenly: () => void;
+  hasItems: boolean;
 }
 
 export function DinerSelectorBar({
@@ -30,6 +32,8 @@ export function DinerSelectorBar({
   onAddDiner,
   onRenameDiner,
   onRemoveDiner,
+  onSplitAllEvenly,
+  hasItems,
 }: DinerSelectorBarProps) {
   const [isAdding, setIsAdding] = useState(false);
   const [newName, setNewName] = useState('');
@@ -201,6 +205,18 @@ export function DinerSelectorBar({
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Add Person</span>
+            </button>
+          )}
+
+          {hasItems && diners.length > 1 && (
+            <button
+              type="button"
+              onClick={onSplitAllEvenly}
+              title="Assign every dish evenly to all diners"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-sage-border bg-sage-subtle/75 px-3 py-1.5 text-xs font-semibold text-ink-secondary shadow-2xs transition-all hover:-translate-y-0.5 hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary hover:shadow-xs active:translate-y-0"
+            >
+              <Users className="h-3.5 w-3.5 text-emerald-primary" aria-hidden="true" />
+              <span>Split All</span>
             </button>
           )}
         </div>

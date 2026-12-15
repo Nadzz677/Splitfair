@@ -11,10 +11,24 @@ describe('chatSummary', () => {
 
     expect(text).toContain('SplitFair — Kopi & Co. Bangsar • Table 04');
     expect(text).toContain('Table #842');
-    expect(text).toContain('Nad: RM 55.68 (RM 48.00 + RM 7.68 tax/svc) [Paid]');
+    expect(text).toContain('Paid by: Nad');
+    expect(text).toContain('Nad: RM 55.68 (RM 48.00 + RM 7.68 tax/svc) [Host]');
     expect(text).toContain('Daniel: RM 46.40 (RM 40.00 + RM 6.40 tax/svc) [Pending]');
     expect(text).toContain('Syahmi: RM 26.68 (RM 23.00 + RM 3.68 tax/svc) [Pending]');
     expect(text).toContain('Grand Total: RM 128.76');
+  });
+
+  it('includes discount and payment note when configured', () => {
+    const bill = createSampleBill(1_700_000_000_000);
+    bill.discountEnabled = true;
+    bill.discountType = 'fixed';
+    bill.discountValue = 1000;
+    bill.paymentNote = 'Maybank 1621-8888 • Nad';
+
+    const summary = calculateBillSummary(bill);
+    const text = formatChatSummary(bill, summary);
+    expect(text).toContain('Discount: -RM 10.00');
+    expect(text).toContain('Pay to: Maybank 1621-8888 • Nad');
   });
 
   it('includes an unassigned items notice when not all dishes are claimed', () => {

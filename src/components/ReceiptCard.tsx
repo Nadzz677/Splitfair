@@ -8,6 +8,7 @@ import {
   type BillState,
   type BillSummary,
   type Diner,
+  type DiscountType,
   type ReceiptTheme,
 } from '../domain/types';
 
@@ -28,6 +29,9 @@ interface ReceiptCardProps {
   onSetSstRate: (rate: number) => void;
   onToggleServiceCharge: () => void;
   onToggleSst: () => void;
+  onToggleDiscount: () => void;
+  onSetDiscountType: (type: DiscountType) => void;
+  onSetDiscountValue: (value: number) => void;
   onToggleSplitTaxProportionally: () => void;
   onSetReceiptTheme: (theme: ReceiptTheme) => void;
 }
@@ -59,6 +63,9 @@ export function ReceiptCard({
   onSetSstRate,
   onToggleServiceCharge,
   onToggleSst,
+  onToggleDiscount,
+  onSetDiscountType,
+  onSetDiscountValue,
   onToggleSplitTaxProportionally,
   onSetReceiptTheme,
 }: ReceiptCardProps) {
@@ -477,6 +484,111 @@ export function ReceiptCard({
           <span>Subtotal</span>
           <span className={`font-mono font-medium tabular-nums ${primaryTextClass}`}>
             {formatMinorUnits(summary.subtotalCents, bill.currency)}
+          </span>
+        </div>
+
+        {/* Toggleable Discount / Voucher Row */}
+        <div className={`flex items-center justify-between gap-2 ${secondaryTextClass}`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={bill.discountEnabled}
+              aria-label="Enable Discount or Voucher"
+              onClick={onToggleDiscount}
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ${
+                bill.discountEnabled
+                  ? 'bg-emerald-primary'
+                  : isMidnight
+                    ? 'bg-[#2E3D35]'
+                    : 'bg-sage-border-strong'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                  bill.discountEnabled ? 'translate-x-4.5' : 'translate-x-1'
+                }`}
+              />
+            </button>
+            <label
+              htmlFor="discount-input"
+              className={bill.discountEnabled ? '' : 'opacity-60'}
+            >
+              Discount
+            </label>
+            <div
+              className={`inline-flex items-center overflow-hidden rounded-md border text-[11px] font-mono transition-opacity ${
+                bill.discountEnabled ? '' : 'opacity-45'
+              } ${
+                isMidnight
+                  ? 'border-[#2E3D35] bg-[#1B241F]'
+                  : 'border-sage-border bg-sage-subtle/60'
+              }`}
+            >
+              <button
+                type="button"
+                disabled={!bill.discountEnabled}
+                onClick={() =>
+                  onSetDiscountType(
+                    bill.discountType === 'percent' ? 'fixed' : 'percent',
+                  )
+                }
+                aria-label={`Switch discount mode (currently ${bill.discountType === 'percent' ? 'percentage' : currencyMeta.symbol})`}
+                className={`border-r px-1.5 py-0.5 font-semibold transition-colors ${
+                  isMidnight
+                    ? 'border-[#2E3D35] text-[#4ADE80] hover:bg-[#232F28]'
+                    : 'border-sage-border text-emerald-ink hover:bg-sage-subtle'
+                }`}
+              >
+                {bill.discountType === 'percent' ? '%' : currencyMeta.symbol}
+              </button>
+              <input
+                id="discount-input"
+                type="number"
+                min={0}
+                max={bill.discountType === 'percent' ? 100 : 1000000}
+                step={
+                  bill.discountType === 'percent'
+                    ? 1
+                    : currencyMeta.decimals === 0
+                      ? 1
+                      : 0.5
+                }
+                disabled={!bill.discountEnabled}
+                value={
+                  bill.discountType === 'percent' || currencyMeta.decimals === 0
+                    ? bill.discountValue
+                    : Number((bill.discountValue / 100).toFixed(2))
+                }
+                onChange={(e) => {
+                  const raw = Number(e.target.value);
+                  if (!Number.isFinite(raw)) {
+                    onSetDiscountValue(0);
+                    return;
+                  }
+                  if (bill.discountType === 'percent' || currencyMeta.decimals === 0) {
+                    onSetDiscountValue(raw);
+                  } else {
+                    onSetDiscountValue(Math.round(raw * 100));
+                  }
+                }}
+                className={`w-14 bg-transparent px-1.5 py-0.5 text-right font-mono text-xs font-semibold tabular-nums focus:outline-none ${primaryTextClass}`}
+                aria-label="Discount amount"
+              />
+            </div>
+          </div>
+          <span
+            className={`font-mono font-medium tabular-nums ${
+              bill.discountEnabled && summary.discountCents > 0
+                ? isMidnight
+                  ? 'text-[#4ADE80]'
+                  : 'text-emerald-ink'
+                : mutedTextClass
+            }`}
+          >
+            {bill.discountEnabled && summary.discountCents > 0
+              ? `-${formatMinorUnits(summary.discountCents, bill.currency)}`
+              : formatMinorUnits(0, bill.currency)}
           </span>
         </div>
 

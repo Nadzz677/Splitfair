@@ -148,10 +148,12 @@ export async function renderReceiptToPngDataUrl(
 
   const taxRowsCount =
     1 + // Subtotal
+    (bill.discountEnabled && summary.discountCents > 0 ? 1 : 0) +
     (bill.serviceChargeEnabled ? 1 : 0) +
     (bill.sstEnabled ? 1 : 0);
   const totalsH = 26 + taxRowsCount * 26 + 52;
-  const settlementH = 38 + bill.diners.length * 24 + 26;
+  const hasPayNote = bill.paymentNote.trim().length > 0;
+  const settlementH = 38 + bill.diners.length * 24 + (hasPayNote ? 28 : 0) + 26;
   const teethH = 12;
 
   const cardH = headerH + itemsH + totalsH + settlementH;
@@ -388,6 +390,16 @@ export async function renderReceiptToPngDataUrl(
   };
 
   drawTotalRow('Subtotal', formatMinorUnits(summary.subtotalCents, bill.currency));
+  if (bill.discountEnabled && summary.discountCents > 0) {
+    const discLabel =
+      bill.discountType === 'percent'
+        ? `Discount (${bill.discountValue}%)`
+        : 'Discount';
+    drawTotalRow(
+      discLabel,
+      `-${formatMinorUnits(summary.discountCents, bill.currency)}`,
+    );
+  }
   if (bill.serviceChargeEnabled) {
     drawTotalRow(
       `Service Charge (${bill.serviceChargeRate}%)`,
@@ -422,15 +434,25 @@ export async function renderReceiptToPngDataUrl(
   drawNotchDivider(cursorY);
   cursorY += 22;
 
+  const hostDiner =
+    bill.diners.find((d) => d.id === bill.paidByDinerId) ?? null;
+
   ctx.textAlign = 'left';
   ctx.fillStyle = theme.textMuted;
   ctx.font = '700 10px "JetBrains Mono", monospace';
-  ctx.fillText('SETTLEMENT SUMMARY', cardX + innerPadX, cursorY);
+  ctx.fillText(
+    hostDiner
+      ? `SETTLEMENT SUMMARY • PAID BY ${hostDiner.name.toUpperCase()}`
+      : 'SETTLEMENT SUMMARY',
+    cardX + innerPadX,
+    cursorY,
+  );
   cursorY += 20;
 
   for (const diner of bill.diners) {
     const s = summary.settlements[diner.id];
     const c = getDinerColor(diner.colorIndex);
+    const isHost = hostDiner?.id === diner.id;
 
     ctx.beginPath();
     ctx.arc(cardX + innerPadX + 4, cursorY - 4, 3.5, 0, Math.PI * 2);
@@ -440,11 +462,8 @@ export async function renderReceiptToPngDataUrl(
     ctx.textAlign = 'left';
     ctx.fillStyle = theme.textPrimary;
     ctx.font = '600 12px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(
-      `${diner.name}${diner.paid ? '  ✓ Paid' : ''}`,
-      cardX + innerPadX + 14,
-      cursorY,
-    );
+    const badge = isHost ? '  ★ Host' : diner.paid ? '  ✓ Paid' : '';
+    ctx.fillText(`${diner.name}${badge}`, cardX + innerPadX + 14, cursorY);
 
     ctx.textAlign = 'right';
     ctx.font = '600 12px "JetBrains Mono", monospace';
@@ -454,6 +473,18 @@ export async function renderReceiptToPngDataUrl(
       cursorY,
     );
     cursorY += 24;
+  }
+
+  if (hasPayNote) {
+    cursorY += 4;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = theme.textMuted;
+    ctx.font = '500 10px "JetBrains Mono", monospace';
+    ctx.fillText(
+      truncateText(ctx, `Pay to: ${bill.paymentNote.trim()}`, contentW),
+      cardX + innerPadX,
+      cursorY,
+    );
   }
 
   return canvas.toDataURL('image/png', 1.0);

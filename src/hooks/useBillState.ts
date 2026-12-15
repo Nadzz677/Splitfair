@@ -10,6 +10,7 @@ import {
   DINER_PALETTE,
   type BillState,
   type CurrencyCode,
+  type DiscountType,
   type ReceiptTheme,
 } from '../domain/types';
 import { decodeBillFromHash, encodeBillToHash } from '../domain/urlCodec';
@@ -285,9 +286,14 @@ export function useBillState() {
   const removeDiner = useCallback((dinerId: string) => {
     setBill((prev) => {
       if (prev.diners.length <= 1) return prev;
+      const remaining = prev.diners.filter((d) => d.id !== dinerId);
       return {
         ...prev,
-        diners: prev.diners.filter((d) => d.id !== dinerId),
+        paidByDinerId:
+          prev.paidByDinerId === dinerId
+            ? (remaining[0]?.id ?? null)
+            : prev.paidByDinerId,
+        diners: remaining,
         items: prev.items.map((item) => ({
           ...item,
           claimedBy: item.claimedBy.filter((id) => id !== dinerId),
@@ -340,6 +346,88 @@ export function useBillState() {
       sstEnabled: !prev.sstEnabled,
     }));
   }, []);
+
+  const toggleDiscount = useCallback(() => {
+    setBill((prev) => {
+      const nextEnabled = !prev.discountEnabled;
+      const nextValue =
+        nextEnabled && prev.discountValue === 0 && prev.discountType === 'percent'
+          ? 10
+          : prev.discountValue;
+      return {
+        ...prev,
+        discountEnabled: nextEnabled,
+        discountValue: nextValue,
+      };
+    });
+  }, []);
+
+  const setDiscountType = useCallback((discountType: DiscountType) => {
+    setBill((prev) => ({
+      ...prev,
+      discountType,
+      discountValue:
+        discountType === 'percent'
+          ? Math.min(100, prev.discountType === 'percent' ? prev.discountValue : 10)
+          : 0,
+    }));
+  }, []);
+
+  const setDiscountValue = useCallback((value: number) => {
+    setBill((prev) => {
+      if (!Number.isFinite(value)) return { ...prev, discountValue: 0 };
+      const next =
+        prev.discountType === 'percent'
+          ? Math.round(Math.min(100, Math.max(0, value)) * 10) / 10
+          : Math.min(1_000_000_000, Math.max(0, Math.round(value)));
+      return { ...prev, discountValue: next };
+    });
+  }, []);
+
+  const setPaidByDinerId = useCallback((dinerId: string | null) => {
+    setBill((prev) => ({
+      ...prev,
+      paidByDinerId: dinerId,
+      diners: prev.diners.map((d) =>
+        dinerId && d.id === dinerId ? { ...d, paid: true } : d,
+      ),
+    }));
+  }, []);
+
+  const setPaymentNote = useCallback((paymentNote: string) => {
+    setBill((prev) => ({
+      ...prev,
+      paymentNote: paymentNote.slice(0, 120),
+    }));
+  }, []);
+
+  const splitAllEvenly = useCallback(() => {
+    if (bill.items.length === 0 || bill.diners.length === 0) return;
+    undoSnapshotRef.current = bill;
+    const allIds = bill.diners.map((d) => d.id);
+    setBill((prev) => ({
+      ...prev,
+      items: prev.items.map((item) => ({
+        ...item,
+        claimedBy: allIds,
+      })),
+    }));
+    showToast(
+      `Split all ${bill.items.length} items evenly across ${bill.diners.length} people.`,
+      { tone: 'success', canUndo: true },
+    );
+  }, [bill, showToast]);
+
+  const loadSampleBill = useCallback(() => {
+    undoSnapshotRef.current = bill;
+    const sample = createSampleBill();
+    setBill(sample);
+    setActiveDinerId(sample.diners[0]?.id ?? '');
+    showToast('Loaded Kopi & Co. Bangsar sample bill.', {
+      tone: 'default',
+      canUndo: true,
+    });
+  }, [bill, showToast]);
 
   const toggleSplitTaxProportionally = useCallback(() => {
     setBill((prev) => ({
@@ -480,6 +568,13 @@ export function useBillState() {
     setSstRate,
     toggleServiceCharge,
     toggleSst,
+    toggleDiscount,
+    setDiscountType,
+    setDiscountValue,
+    setPaidByDinerId,
+    setPaymentNote,
+    splitAllEvenly,
+    loadSampleBill,
     toggleSplitTaxProportionally,
     setVenueName,
     resetToBlankBill,
