@@ -19,6 +19,7 @@ describe('indexedDb utilities & validation', () => {
     expect(getRemainingHours(start, start)).toBe(24);
     expect(getRemainingHours(start, start + 12 * 3600 * 1000)).toBe(12);
     expect(getRemainingHours(start, start + BILL_TTL_MS + 5000)).toBe(0);
+    expect(getRemainingHours(start + 100 * 3600 * 1000, start)).toBe(24);
   });
 
   it('accepts valid PNG, JPEG, and WebP files within size limits', async () => {

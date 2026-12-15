@@ -57,10 +57,20 @@ function sanitizePlainText(value: unknown, maxLen: number, fallback: string): st
   return cleaned || fallback;
 }
 
+const RESERVED_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+]);
+
 function sanitizeId(value: unknown, fallback: string): string {
   if (typeof value !== 'string') return fallback;
   const cleaned = value.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
-  return cleaned || fallback;
+  if (!cleaned || RESERVED_KEYS.has(cleaned)) return fallback;
+  return cleaned;
 }
 
 function clampRate(value: unknown, fallback: number): number {
@@ -76,7 +86,7 @@ export function validateAndSanitizeBill(raw: unknown): BillState | null {
 
   const rawCurrency = obj.cur ?? obj.currency;
   const currency: CurrencyCode =
-    typeof rawCurrency === 'string' && rawCurrency in CURRENCIES
+    typeof rawCurrency === 'string' && Object.hasOwn(CURRENCIES, rawCurrency)
       ? (rawCurrency as CurrencyCode)
       : 'MYR';
 
@@ -154,11 +164,18 @@ export function validateAndSanitizeBill(raw: unknown): BillState | null {
     });
   }
 
-  const rawCreatedAt = typeof obj.ca === 'number' ? obj.ca : typeof obj.createdAt === 'number' ? obj.createdAt : Date.now();
+  const now = Date.now();
+  const MIN_VALID_EPOCH = 946_684_800_000; // 2000-01-01
+  const rawCreatedAt =
+    typeof obj.ca === 'number'
+      ? obj.ca
+      : typeof obj.createdAt === 'number'
+        ? obj.createdAt
+        : now;
   const createdAt =
-    Number.isFinite(rawCreatedAt) && rawCreatedAt > 0
-      ? Math.floor(rawCreatedAt)
-      : Date.now();
+    Number.isFinite(rawCreatedAt) && rawCreatedAt >= MIN_VALID_EPOCH
+      ? Math.min(now, Math.floor(rawCreatedAt))
+      : now;
 
   return {
     version: 1,

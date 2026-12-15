@@ -176,7 +176,7 @@ export function ReceiptCard({
             if (isEditMode) {
               return (
                 <EditableReceiptRow
-                  key={item.id}
+                  key={`${item.id}-${bill.currency}-${item.amountCents}-${item.name}`}
                   index={idx}
                   name={item.name}
                   amountCents={item.amountCents}

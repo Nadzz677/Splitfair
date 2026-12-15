@@ -29,7 +29,10 @@ export function getRemainingHours(
   createdAt: number,
   now: number = Date.now(),
 ): number {
-  const remainingMs = Math.max(0, createdAt + BILL_TTL_MS - now);
+  const remainingMs = Math.min(
+    BILL_TTL_MS,
+    Math.max(0, createdAt + BILL_TTL_MS - now),
+  );
   return Math.ceil(remainingMs / (60 * 60 * 1000));
 }
 

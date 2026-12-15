@@ -31,13 +31,28 @@ export function OcrModal({
   const [errorMsg, setErrorMsg] = useState('');
   const [rows, setRows] = useState<EditableOcrRow[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const scanSessionRef = useRef(0);
 
   const decimals = CURRENCIES[currency].decimals;
+
+  const resetAndClose = () => {
+    scanSessionRef.current += 1;
+    setStatus('idle');
+    setRows([]);
+    setErrorMsg('');
+    onClose();
+  };
 
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        scanSessionRef.current += 1;
+        setStatus('idle');
+        setRows([]);
+        setErrorMsg('');
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -47,6 +62,7 @@ export function OcrModal({
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
+    const sessionId = ++scanSessionRef.current;
     setStatus('scanning');
     setProgress(5);
     setStatusText('Initializing local OCR...');
@@ -54,9 +70,11 @@ export function OcrModal({
 
     try {
       const parsed = await runReceiptOcr(file, currency, (pct, msg) => {
+        if (scanSessionRef.current !== sessionId) return;
         setProgress(pct);
         setStatusText(msg);
       });
+      if (scanSessionRef.current !== sessionId) return;
 
       if (parsed.length === 0) {
         setStatus('error');
@@ -79,6 +97,7 @@ export function OcrModal({
       );
       setStatus('review');
     } catch (err) {
+      if (scanSessionRef.current !== sessionId) return;
       setStatus('error');
       setErrorMsg(
         err instanceof Error ? err.message : 'Unable to scan this receipt image.',
@@ -101,16 +120,7 @@ export function OcrModal({
     }
     if (validItems.length === 0) return;
     onImportItems(validItems, mode);
-    setStatus('idle');
-    setRows([]);
-    onClose();
-  };
-
-  const resetAndClose = () => {
-    setStatus('idle');
-    setRows([]);
-    setErrorMsg('');
-    onClose();
+    resetAndClose();
   };
 
   return (
@@ -240,6 +250,7 @@ export function OcrModal({
                     type="text"
                     value={row.name}
                     maxLength={80}
+                    aria-label={`Scanned item name ${row.name}`}
                     onChange={(e) =>
                       setRows((prev) =>
                         prev.map((r) =>
@@ -253,6 +264,7 @@ export function OcrModal({
                     type="text"
                     inputMode="decimal"
                     value={row.priceText}
+                    aria-label={`Scanned item price for ${row.name}`}
                     onChange={(e) =>
                       setRows((prev) =>
                         prev.map((r) =>

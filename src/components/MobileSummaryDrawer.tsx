@@ -70,6 +70,12 @@ export function MobileSummaryDrawer({
                     <button
                       type="button"
                       onClick={() => onTogglePaid(diner.id)}
+                      aria-pressed={diner.paid}
+                      aria-label={
+                        diner.paid
+                          ? `Mark ${diner.name} as unpaid`
+                          : `Mark ${diner.name} as paid`
+                      }
                       className={`rounded-md px-2 py-1 text-[11px] font-semibold ${
                         diner.paid
                           ? 'bg-emerald-soft text-emerald-ink'

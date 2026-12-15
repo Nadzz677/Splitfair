@@ -10,7 +10,9 @@ export function formatMinorUnits(
   amountCents: number,
   currency: CurrencyCode,
 ): string {
-  const meta = CURRENCIES[currency];
+  const meta = Object.hasOwn(CURRENCIES, currency)
+    ? CURRENCIES[currency]
+    : CURRENCIES.MYR;
   const safeAmount = Number.isFinite(amountCents) ? Math.round(amountCents) : 0;
   const isNegative = safeAmount < 0;
   const absAmount = Math.abs(safeAmount);
@@ -51,7 +53,9 @@ export function parsePriceToMinorUnits(
     return null;
   }
 
-  const meta = CURRENCIES[currency];
+  const meta = Object.hasOwn(CURRENCIES, currency)
+    ? CURRENCIES[currency]
+    : CURRENCIES.MYR;
   if (meta.decimals === 0) {
     return Math.round(numeric);
   }
@@ -193,7 +197,7 @@ export function calculateBillSummary(bill: BillState): BillSummary {
 
   const taxShares = distributeByWeights(allocatableTaxSvcCents, weights);
 
-  const settlements: Record<string, DinerSettlement> = {};
+  const settlements: Record<string, DinerSettlement> = Object.create(null);
   bill.diners.forEach((diner, idx) => {
     const baseCents = baseCentsByDiner.get(diner.id) ?? 0;
     const taxSvcCents = taxShares[idx] ?? 0;

@@ -67,4 +67,28 @@ describe('urlCodec', () => {
     expect(sanitized!.items[0].claimedBy).toEqual(['d-0']);
     expect(sanitized!.items[0].name).toBe('Nasi Lemak');
   });
+
+  it('rejects prototype-chain currency keys, reserved diner IDs, and unbounded createdAt timestamps', () => {
+    const poisoned = {
+      v: 1,
+      rc: '842',
+      vn: 'Poison Test',
+      ca: 1e30,
+      cur: 'constructor',
+      sc: 10,
+      sst: 6,
+      sp: true,
+      d: [
+        { id: '__proto__', n: 'Proto', c: 0, p: false },
+        { id: 'constructor', n: 'Ctor', c: 1, p: false },
+      ],
+      it: [{ id: 'i-1', n: 'Dish', a: 1000, cb: ['__proto__'] }],
+    };
+
+    const sanitized = validateAndSanitizeBill(poisoned);
+    expect(sanitized).not.toBeNull();
+    expect(sanitized!.currency).toBe('MYR');
+    expect(sanitized!.createdAt).toBeLessThanOrEqual(Date.now() + 1000);
+    expect(sanitized!.diners.every((d) => d.id !== '__proto__' && d.id !== 'constructor')).toBe(true);
+  });
 });

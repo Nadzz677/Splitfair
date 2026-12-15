@@ -80,7 +80,7 @@ export function DinerSelectorBar({
                   className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-[0.97] ${
                     isActive
                       ? 'shadow-xs ring-2 ring-offset-1 ring-emerald-primary/20'
-                      : 'opacity-85 hover:opacity-100'
+                      : 'hover:shadow-xs'
                   }`}
                 >
                   <span

@@ -79,16 +79,18 @@ export function useBillState() {
     let cancelled = false;
 
     async function hydrate() {
-      const [stored, storedQr] = await Promise.all([
-        loadStoredBill(),
-        loadHostQr(),
-      ]);
+      const stored = await loadStoredBill();
       if (cancelled) return;
 
-      if (storedQr) {
-        const nextUrl = URL.createObjectURL(storedQr);
-        qrUrlRef.current = nextUrl;
-        setQrUrl(nextUrl);
+      // Only load Host QR after confirming the stored bill has not expired
+      if (!stored?.expired) {
+        const storedQr = await loadHostQr();
+        if (cancelled) return;
+        if (storedQr) {
+          const nextUrl = URL.createObjectURL(storedQr);
+          qrUrlRef.current = nextUrl;
+          setQrUrl(nextUrl);
+        }
       }
 
       const rawHash = window.location.hash;
@@ -165,10 +167,17 @@ export function useBillState() {
     () => getRemainingHours(bill.createdAt),
     [bill.createdAt],
   );
+  const effectiveActiveDinerId = useMemo(
+    () =>
+      bill.diners.some((d) => d.id === activeDinerId)
+        ? activeDinerId
+        : (bill.diners[0]?.id ?? ''),
+    [bill.diners, activeDinerId],
+  );
 
   const toggleItemClaim = useCallback(
     (itemId: string, dinerIdOverride?: string) => {
-      const targetDinerId = dinerIdOverride ?? activeDinerId;
+      const targetDinerId = dinerIdOverride ?? effectiveActiveDinerId;
       if (!targetDinerId) return;
 
       setBill((prev) => ({
@@ -185,7 +194,7 @@ export function useBillState() {
         }),
       }));
     },
-    [activeDinerId],
+    [effectiveActiveDinerId],
   );
 
   const addItem = useCallback((name: string, amountCents: number) => {
@@ -261,26 +270,19 @@ export function useBillState() {
     setActiveDinerId(newId);
   }, []);
 
-  const removeDiner = useCallback(
-    (dinerId: string) => {
-      setBill((prev) => {
-        if (prev.diners.length <= 1) return prev;
-        const remaining = prev.diners.filter((d) => d.id !== dinerId);
-        if (activeDinerId === dinerId) {
-          setActiveDinerId(remaining[0]?.id ?? '');
-        }
-        return {
-          ...prev,
-          diners: remaining,
-          items: prev.items.map((item) => ({
-            ...item,
-            claimedBy: item.claimedBy.filter((id) => id !== dinerId),
-          })),
-        };
-      });
-    },
-    [activeDinerId],
-  );
+  const removeDiner = useCallback((dinerId: string) => {
+    setBill((prev) => {
+      if (prev.diners.length <= 1) return prev;
+      return {
+        ...prev,
+        diners: prev.diners.filter((d) => d.id !== dinerId),
+        items: prev.items.map((item) => ({
+          ...item,
+          claimedBy: item.claimedBy.filter((id) => id !== dinerId),
+        })),
+      };
+    });
+  }, []);
 
   const toggleDinerPaid = useCallback((dinerId: string) => {
     setBill((prev) => ({
@@ -427,7 +429,7 @@ export function useBillState() {
   return {
     bill,
     summary,
-    activeDinerId,
+    activeDinerId: effectiveActiveDinerId,
     setActiveDinerId,
     remainingHours,
     qrUrl,

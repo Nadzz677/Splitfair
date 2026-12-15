@@ -89,7 +89,16 @@ export function SettlementPanel({
           return (
             <div
               key={diner.id}
+              role="button"
+              tabIndex={0}
+              aria-pressed={isActive}
               onClick={() => onSelectDiner(diner.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectDiner(diner.id);
+                }
+              }}
               className={`cursor-pointer rounded-2xl border bg-porcelain p-4 shadow-card transition-all duration-150 hover:-translate-y-0.5 ${
                 isActive
                   ? 'border-sage-border-strong ring-1 ring-emerald-primary/15'
