@@ -1,0 +1,235 @@
+import {
+  compressToEncodedURIComponent,
+  decompressFromEncodedURIComponent,
+} from 'lz-string';
+import {
+  CURRENCIES,
+  DINER_PALETTE,
+  type BillState,
+  type CurrencyCode,
+  type Diner,
+  type LineItem,
+} from './types';
+
+const HASH_PREFIX = '#s=';
+const MAX_HASH_LENGTH = 16_384;
+const MAX_DINERS = 20;
+const MAX_ITEMS = 100;
+const MAX_TEXT_LENGTH = 80;
+const MAX_ROOM_CODE_LENGTH = 12;
+
+interface CompactDiner {
+  id: string;
+  n: string;
+  c: number;
+  p: boolean;
+}
+
+interface CompactItem {
+  id: string;
+  n: string;
+  a: number;
+  cb: string[];
+}
+
+interface CompactBill {
+  v: 1;
+  rc: string;
+  vn: string;
+  ca: number;
+  cur: CurrencyCode;
+  sc: number;
+  sst: number;
+  sp: boolean;
+  d: CompactDiner[];
+  it: CompactItem[];
+}
+
+function sanitizePlainText(value: unknown, maxLen: number, fallback: string): string {
+  if (typeof value !== 'string') return fallback;
+  // Strip ASCII control characters, normalize whitespace
+  const cleaned = value
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/[\t\r\n]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+  return cleaned || fallback;
+}
+
+function sanitizeId(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') return fallback;
+  const cleaned = value.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+  return cleaned || fallback;
+}
+
+function clampRate(value: unknown, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.round(Math.min(50, Math.max(0, value)) * 10) / 10;
+}
+
+export function validateAndSanitizeBill(raw: unknown): BillState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+
+  if (obj.v !== 1 && obj.version !== 1) return null;
+
+  const rawCurrency = obj.cur ?? obj.currency;
+  const currency: CurrencyCode =
+    typeof rawCurrency === 'string' && rawCurrency in CURRENCIES
+      ? (rawCurrency as CurrencyCode)
+      : 'MYR';
+
+  const rawDiners = Array.isArray(obj.d)
+    ? obj.d
+    : Array.isArray(obj.diners)
+      ? obj.diners
+      : null;
+  const rawItems = Array.isArray(obj.it)
+    ? obj.it
+    : Array.isArray(obj.items)
+      ? obj.items
+      : null;
+
+  if (!rawDiners || !rawItems) return null;
+
+  const seenDinerIds = new Set<string>();
+  const diners: Diner[] = [];
+
+  for (let i = 0; i < Math.min(rawDiners.length, MAX_DINERS); i++) {
+    const entry = rawDiners[i];
+    if (!entry || typeof entry !== 'object') continue;
+    const d = entry as Record<string, unknown>;
+    const id = sanitizeId(d.id, `d-${i + 1}`);
+    if (seenDinerIds.has(id)) continue;
+    seenDinerIds.add(id);
+
+    const rawColor = typeof d.c === 'number' ? d.c : typeof d.colorIndex === 'number' ? d.colorIndex : i;
+    const colorIndex = Number.isFinite(rawColor)
+      ? ((Math.floor(rawColor) % DINER_PALETTE.length) + DINER_PALETTE.length) % DINER_PALETTE.length
+      : i % DINER_PALETTE.length;
+
+    diners.push({
+      id,
+      name: sanitizePlainText(d.n ?? d.name, MAX_TEXT_LENGTH, `Person ${i + 1}`),
+      colorIndex,
+      paid: Boolean(d.p ?? d.paid),
+    });
+  }
+
+  const seenItemIds = new Set<string>();
+  const items: LineItem[] = [];
+
+  for (let i = 0; i < Math.min(rawItems.length, MAX_ITEMS); i++) {
+    const entry = rawItems[i];
+    if (!entry || typeof entry !== 'object') continue;
+    const it = entry as Record<string, unknown>;
+    const id = sanitizeId(it.id, `i-${i + 1}`);
+    if (seenItemIds.has(id)) continue;
+    seenItemIds.add(id);
+
+    const rawAmount = typeof it.a === 'number' ? it.a : typeof it.amountCents === 'number' ? it.amountCents : 0;
+    const amountCents = Number.isFinite(rawAmount)
+      ? Math.min(1_000_000_000, Math.max(0, Math.round(rawAmount)))
+      : 0;
+
+    const rawClaimed = Array.isArray(it.cb)
+      ? it.cb
+      : Array.isArray(it.claimedBy)
+        ? it.claimedBy
+        : [];
+    const claimedBy = Array.from(
+      new Set(
+        rawClaimed
+          .filter((cid): cid is string => typeof cid === 'string')
+          .filter((cid) => seenDinerIds.has(cid)),
+      ),
+    );
+
+    items.push({
+      id,
+      name: sanitizePlainText(it.n ?? it.name, MAX_TEXT_LENGTH, `Item ${i + 1}`),
+      amountCents,
+      claimedBy,
+    });
+  }
+
+  const rawCreatedAt = typeof obj.ca === 'number' ? obj.ca : typeof obj.createdAt === 'number' ? obj.createdAt : Date.now();
+  const createdAt =
+    Number.isFinite(rawCreatedAt) && rawCreatedAt > 0
+      ? Math.floor(rawCreatedAt)
+      : Date.now();
+
+  return {
+    version: 1,
+    roomCode: sanitizePlainText(obj.rc ?? obj.roomCode, MAX_ROOM_CODE_LENGTH, '842'),
+    venueName: sanitizePlainText(obj.vn ?? obj.venueName, MAX_TEXT_LENGTH, 'Shared Table Bill'),
+    createdAt,
+    currency,
+    serviceChargeRate: clampRate(obj.sc ?? obj.serviceChargeRate, 0),
+    sstRate: clampRate(obj.sst ?? obj.sstRate, 0),
+    splitTaxProportionally: Boolean(obj.sp ?? obj.splitTaxProportionally ?? true),
+    diners,
+    items,
+  };
+}
+
+export function encodeBillToHash(bill: BillState): string {
+  const compact: CompactBill = {
+    v: 1,
+    rc: bill.roomCode,
+    vn: bill.venueName,
+    ca: bill.createdAt,
+    cur: bill.currency,
+    sc: bill.serviceChargeRate,
+    sst: bill.sstRate,
+    sp: bill.splitTaxProportionally,
+    d: bill.diners.map((d) => ({
+      id: d.id,
+      n: d.name,
+      c: d.colorIndex,
+      p: d.paid,
+    })),
+    it: bill.items.map((it) => ({
+      id: it.id,
+      n: it.name,
+      a: it.amountCents,
+      cb: it.claimedBy,
+    })),
+  };
+
+  const compressed = compressToEncodedURIComponent(JSON.stringify(compact));
+  return `${HASH_PREFIX}${compressed}`;
+}
+
+export function decodeBillFromHash(hash: string): {
+  bill: BillState | null;
+  error?: string;
+} {
+  if (!hash || !hash.startsWith(HASH_PREFIX)) {
+    return { bill: null };
+  }
+  if (hash.length > MAX_HASH_LENGTH) {
+    return { bill: null, error: 'Shared table link is too large to load.' };
+  }
+
+  const encoded = hash.slice(HASH_PREFIX.length);
+  if (!encoded) {
+    return { bill: null, error: 'Shared table link is empty.' };
+  }
+
+  try {
+    const json = decompressFromEncodedURIComponent(encoded);
+    if (!json) {
+      return { bill: null, error: 'Shared table link could not be decoded.' };
+    }
+    const parsed: unknown = JSON.parse(json);
+    const sanitized = validateAndSanitizeBill(parsed);
+    if (!sanitized) {
+      return { bill: null, error: 'Shared table link has an invalid format.' };
+    }
+    return { bill: sanitized };
+  } catch {
+    return { bill: null, error: 'Shared table link could not be read.' };
+  }
+}
