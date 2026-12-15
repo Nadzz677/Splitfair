@@ -1,4 +1,4 @@
-import { Camera, Check, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { Camera, Check, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { formatMinorUnits, parsePriceToMinorUnits } from '../domain/calculator';
 import {
@@ -55,7 +55,6 @@ export function ReceiptCard({
   const [newName, setNewName] = useState('');
   const [newPrice, setNewPrice] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
-  const [assigningItemId, setAssigningItemId] = useState<string | null>(null);
 
   const dinerMap = useMemo(() => {
     const map = new Map<string, Diner>();
@@ -197,31 +196,22 @@ export function ReceiptCard({
               );
             }
 
-            const isAssigningOpen = assigningItemId === item.id;
-
             return (
               <div
                 key={item.id}
                 role="listitem"
                 className="animate-receipt-enter py-2"
               >
-                <div
-                  role="button"
-                  tabIndex={0}
+                <button
+                  type="button"
                   onClick={() => onToggleItemClaim(item.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onToggleItemClaim(item.id);
-                    }
-                  }}
                   aria-pressed={isClaimedByActive}
                   aria-label={`${item.name}, ${formatMinorUnits(item.amountCents, bill.currency)}. ${
                     isClaimedByActive
                       ? `Claimed by ${activeDiner?.name ?? 'selected person'}. Tap to unclaim.`
                       : `Tap to claim for ${activeDiner?.name ?? 'selected person'}.`
                   }`}
-                  className={`group relative flex w-full cursor-pointer items-stretch gap-3 rounded-xl border px-2.5 py-2.5 text-left transition-all duration-150 ${
+                  className={`group relative flex w-full items-stretch gap-3 rounded-xl border px-2.5 py-2.5 text-left transition-all duration-150 ${
                     isClaimedByActive
                       ? 'border-sage-border bg-sage-subtle/70 shadow-2xs'
                       : 'border-transparent hover:bg-sage-subtle/40 active:scale-[0.995]'
@@ -293,73 +283,9 @@ export function ReceiptCard({
                           );
                         })
                       )}
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setAssigningItemId((prev) =>
-                            prev === item.id ? null : item.id,
-                          );
-                        }}
-                        aria-expanded={isAssigningOpen}
-                        aria-label={`Assign ${item.name} manually`}
-                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                          isAssigningOpen
-                            ? 'border-emerald-primary bg-emerald-soft text-emerald-ink'
-                            : 'border-sage-border bg-porcelain text-ink-muted hover:border-sage-border-strong hover:text-ink-primary'
-                        }`}
-                      >
-                        <Users className="h-3 w-3" aria-hidden="true" />
-                        <span>Assign</span>
-                      </button>
                     </div>
-
-                    {isAssigningOpen && (
-                      <div
-                        onClick={(e) => e.stopPropagation()}
-                        className="mt-2.5 ml-6 flex flex-wrap items-center gap-1.5 rounded-xl border border-sage-border bg-porcelain p-2 shadow-xs"
-                      >
-                        <span className="mr-1 text-[11px] font-medium text-ink-muted">
-                          Split between:
-                        </span>
-                        {bill.diners.map((d) => {
-                          const color = getDinerColor(d.colorIndex);
-                          const checked = item.claimedBy.includes(d.id);
-                          return (
-                            <button
-                              key={d.id}
-                              type="button"
-                              aria-pressed={checked}
-                              onClick={() => onToggleItemClaim(item.id, d.id)}
-                              style={{
-                                backgroundColor: checked ? color.pillBg : undefined,
-                                color: checked ? color.pillText : undefined,
-                                borderColor: checked ? color.activeBorder : undefined,
-                              }}
-                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all ${
-                                checked
-                                  ? 'shadow-2xs'
-                                  : 'border-sage-border bg-sage-subtle/50 text-ink-secondary hover:bg-sage-subtle'
-                              }`}
-                            >
-                              {checked ? (
-                                <Check className="h-3 w-3" aria-hidden="true" />
-                              ) : (
-                                <span
-                                  className="h-1.5 w-1.5 rounded-full"
-                                  style={{ backgroundColor: color.dot }}
-                                  aria-hidden="true"
-                                />
-                              )}
-                              <span>{d.name}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
                   </div>
-                </div>
+                </button>
               </div>
             );
           })
