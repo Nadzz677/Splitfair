@@ -10,6 +10,7 @@ import {
   DINER_PALETTE,
   type BillState,
   type CurrencyCode,
+  type ReceiptTheme,
 } from '../domain/types';
 import { decodeBillFromHash, encodeBillToHash } from '../domain/urlCodec';
 import {
@@ -308,6 +309,10 @@ export function useBillState() {
     setBill((prev) => rescaleBillCurrency(prev, nextCurrency));
   }, []);
 
+  const setReceiptTheme = useCallback((receiptTheme: ReceiptTheme) => {
+    setBill((prev) => ({ ...prev, receiptTheme }));
+  }, []);
+
   const setServiceChargeRate = useCallback((rate: number) => {
     const clamped = Number.isFinite(rate)
       ? Math.round(Math.min(50, Math.max(0, rate)) * 10) / 10
@@ -456,6 +461,7 @@ export function useBillState() {
     removeDiner,
     toggleDinerPaid,
     setCurrency,
+    setReceiptTheme,
     setServiceChargeRate,
     setSstRate,
     toggleSplitTaxProportionally,

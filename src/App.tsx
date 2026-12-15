@@ -29,6 +29,7 @@ export default function App() {
     removeDiner,
     toggleDinerPaid,
     setCurrency,
+    setReceiptTheme,
     setServiceChargeRate,
     setSstRate,
     toggleSplitTaxProportionally,
@@ -87,6 +88,7 @@ export default function App() {
             onSetServiceChargeRate={setServiceChargeRate}
             onSetSstRate={setSstRate}
             onToggleSplitTaxProportionally={toggleSplitTaxProportionally}
+            onSetReceiptTheme={setReceiptTheme}
           />
 
           <SettlementPanel

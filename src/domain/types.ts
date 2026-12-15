@@ -124,12 +124,49 @@ export interface LineItem {
   claimedBy: string[];
 }
 
+export type ReceiptTheme = 'classic' | 'thermal' | 'bistro' | 'midnight';
+
+export interface ReceiptThemeMeta {
+  id: ReceiptTheme;
+  label: string;
+  swatch: string;
+  swatchBorder: string;
+}
+
+export const RECEIPT_THEMES: readonly ReceiptThemeMeta[] = [
+  {
+    id: 'classic',
+    label: 'Porcelain Classic',
+    swatch: '#FFFFFF',
+    swatchBorder: '#CFD7CE',
+  },
+  {
+    id: 'thermal',
+    label: 'Thermal Diner',
+    swatch: '#FAF7F0',
+    swatchBorder: '#D6CFC2',
+  },
+  {
+    id: 'bistro',
+    label: 'Bistro Menu',
+    swatch: '#FDFBF7',
+    swatchBorder: '#B8A99A',
+  },
+  {
+    id: 'midnight',
+    label: 'Midnight Bar',
+    swatch: '#141A17',
+    swatchBorder: '#2E3D35',
+  },
+] as const;
+
 export interface BillState {
   version: 1;
   roomCode: string;
   venueName: string;
   createdAt: number;
   currency: CurrencyCode;
+  receiptTheme: ReceiptTheme;
   serviceChargeRate: number;
   sstRate: number;
   splitTaxProportionally: boolean;

@@ -5,10 +5,12 @@ import {
 import {
   CURRENCIES,
   DINER_PALETTE,
+  RECEIPT_THEMES,
   type BillState,
   type CurrencyCode,
   type Diner,
   type LineItem,
+  type ReceiptTheme,
 } from './types';
 
 const HASH_PREFIX = '#s=';
@@ -38,6 +40,7 @@ interface CompactBill {
   vn: string;
   ca: number;
   cur: CurrencyCode;
+  rt?: ReceiptTheme;
   sc: number;
   sst: number;
   sp: boolean;
@@ -177,12 +180,20 @@ export function validateAndSanitizeBill(raw: unknown): BillState | null {
       ? Math.min(now, Math.floor(rawCreatedAt))
       : now;
 
+  const rawTheme = obj.rt ?? obj.receiptTheme;
+  const receiptTheme: ReceiptTheme =
+    typeof rawTheme === 'string' &&
+    RECEIPT_THEMES.some((t) => t.id === rawTheme)
+      ? (rawTheme as ReceiptTheme)
+      : 'classic';
+
   return {
     version: 1,
     roomCode: sanitizePlainText(obj.rc ?? obj.roomCode, MAX_ROOM_CODE_LENGTH, '842'),
     venueName: sanitizePlainText(obj.vn ?? obj.venueName, MAX_TEXT_LENGTH, 'Shared Table Bill'),
     createdAt,
     currency,
+    receiptTheme,
     serviceChargeRate: clampRate(obj.sc ?? obj.serviceChargeRate, 0),
     sstRate: clampRate(obj.sst ?? obj.sstRate, 0),
     splitTaxProportionally: Boolean(obj.sp ?? obj.splitTaxProportionally ?? true),
@@ -198,6 +209,7 @@ export function encodeBillToHash(bill: BillState): string {
     vn: bill.venueName,
     ca: bill.createdAt,
     cur: bill.currency,
+    rt: bill.receiptTheme,
     sc: bill.serviceChargeRate,
     sst: bill.sstRate,
     sp: bill.splitTaxProportionally,

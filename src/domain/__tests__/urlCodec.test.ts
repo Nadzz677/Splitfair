@@ -91,4 +91,21 @@ describe('urlCodec', () => {
     expect(sanitized!.createdAt).toBeLessThanOrEqual(Date.now() + 1000);
     expect(sanitized!.diners.every((d) => d.id !== '__proto__' && d.id !== 'constructor')).toBe(true);
   });
+
+  it('round-trips receiptTheme through URL hash and defaults unknown themes to classic', () => {
+    const sample = createSampleBill(1_700_000_000_000);
+    sample.receiptTheme = 'midnight';
+    const hash = encodeBillToHash(sample);
+    const decoded = decodeBillFromHash(hash);
+
+    expect(decoded.bill?.receiptTheme).toBe('midnight');
+
+    const invalidTheme = validateAndSanitizeBill({
+      v: 1,
+      rt: 'neon-unknown',
+      d: [],
+      it: [],
+    });
+    expect(invalidTheme?.receiptTheme).toBe('classic');
+  });
 });

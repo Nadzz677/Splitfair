@@ -3,10 +3,12 @@ import { useMemo, useState } from 'react';
 import { formatMinorUnits, parsePriceToMinorUnits } from '../domain/calculator';
 import {
   CURRENCIES,
+  RECEIPT_THEMES,
   getDinerColor,
   type BillState,
   type BillSummary,
   type Diner,
+  type ReceiptTheme,
 } from '../domain/types';
 
 interface ReceiptCardProps {
@@ -24,6 +26,7 @@ interface ReceiptCardProps {
   onSetServiceChargeRate: (rate: number) => void;
   onSetSstRate: (rate: number) => void;
   onToggleSplitTaxProportionally: () => void;
+  onSetReceiptTheme: (theme: ReceiptTheme) => void;
 }
 
 function formatReceiptDate(ts: number): string {
@@ -51,10 +54,33 @@ export function ReceiptCard({
   onSetServiceChargeRate,
   onSetSstRate,
   onToggleSplitTaxProportionally,
+  onSetReceiptTheme,
 }: ReceiptCardProps) {
   const [newName, setNewName] = useState('');
   const [newPrice, setNewPrice] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
+
+  const theme = bill.receiptTheme ?? 'classic';
+  const isMidnight = theme === 'midnight';
+  const isThermal = theme === 'thermal';
+  const isBistro = theme === 'bistro';
+
+  const articleSurfaceClass = isMidnight
+    ? 'receipt-paper-midnight receipt-serrated-midnight rounded-t-2xl border border-b-0 border-[#26332C] text-[#F3F5F2]'
+    : isThermal
+      ? 'receipt-paper-thermal receipt-serrated-thermal rounded-t-xl border border-b-0 border-[#E5DEC9] text-ink-primary'
+      : isBistro
+        ? 'receipt-paper-bistro rounded-2xl border border-[#DDD5C7] text-ink-primary'
+        : 'receipt-paper receipt-serrated rounded-t-2xl border border-b-0 border-sage-border text-ink-primary';
+
+  const primaryTextClass = isMidnight ? 'text-[#F3F5F2]' : 'text-ink-primary';
+  const secondaryTextClass = isMidnight ? 'text-[#C2CFC8]' : 'text-ink-secondary';
+  const mutedTextClass = isMidnight ? 'text-[#95A69D]' : 'text-ink-muted';
+  const dividerClass = isMidnight
+    ? 'divide-[#26332C]'
+    : isThermal
+      ? 'divide-[#E6DFCE]'
+      : 'divide-sage-border/75';
 
   const dinerMap = useMemo(() => {
     const map = new Map<string, Diner>();
@@ -86,41 +112,83 @@ export function ReceiptCard({
   return (
     <article
       aria-label="Digital receipt"
-      className="receipt-paper receipt-serrated rounded-t-2xl border border-b-0 border-sage-border px-5 pt-5 pb-8 sm:px-7 sm:pt-6"
+      className={`${articleSurfaceClass} px-5 pt-5 pb-8 transition-colors duration-200 sm:px-7 sm:pt-6`}
     >
-      {/* Top Receipt Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Top Receipt Actions & Shareable Style Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <button
           type="button"
           onClick={onOpenOcr}
-          className="inline-flex min-h-9 items-center gap-2 rounded-full border border-sage-border bg-sage-subtle/75 px-3.5 py-1.5 text-xs font-semibold text-ink-secondary shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary hover:shadow-xs active:translate-y-0 active:scale-[0.98]"
+          className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs active:translate-y-0 active:scale-[0.98] ${
+            isMidnight
+              ? 'border-[#2D3D35] bg-[#1C2520] text-[#E6EDE9] hover:border-[#3D5247] hover:bg-[#232F28]'
+              : 'border-sage-border bg-sage-subtle/75 text-ink-secondary hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary'
+          }`}
         >
-          <Camera className="h-3.5 w-3.5 text-emerald-primary" aria-hidden="true" />
+          <Camera
+            className={`h-3.5 w-3.5 ${isMidnight ? 'text-[#4ADE80]' : 'text-emerald-primary'}`}
+            aria-hidden="true"
+          />
           <span>Scan Receipt (Local OCR)</span>
         </button>
 
-        <button
-          type="button"
-          onClick={onToggleEditMode}
-          aria-pressed={isEditMode}
-          className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs active:translate-y-0 active:scale-[0.98] ${
-            isEditMode
-              ? 'border-emerald-primary bg-emerald-soft text-emerald-ink'
-              : 'border-sage-border bg-porcelain text-ink-secondary hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary'
-          }`}
-        >
-          {isEditMode ? (
-            <>
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Done Editing</span>
-            </>
-          ) : (
-            <>
-              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Edit Items</span>
-            </>
-          )}
-        </button>
+        <div className="flex items-center gap-2">
+          <div
+            role="group"
+            aria-label="Receipt paper style"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 ${
+              isMidnight
+                ? 'border-[#2D3D35] bg-[#1C2520]'
+                : 'border-sage-border bg-sage-subtle/60'
+            }`}
+          >
+            {RECEIPT_THEMES.map((t) => {
+              const active = theme === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => onSetReceiptTheme(t.id)}
+                  aria-label={`Receipt style: ${t.label}`}
+                  aria-pressed={active}
+                  title={t.label}
+                  style={{
+                    backgroundColor: t.swatch,
+                    borderColor: active ? '#166C46' : t.swatchBorder,
+                  }}
+                  className={`h-5 w-5 rounded-full border-2 transition-transform duration-150 ${
+                    active ? 'scale-110 ring-2 ring-emerald-primary/35' : 'hover:scale-105'
+                  }`}
+                />
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={onToggleEditMode}
+            aria-pressed={isEditMode}
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs active:translate-y-0 active:scale-[0.98] ${
+              isEditMode
+                ? 'border-emerald-primary bg-emerald-soft text-emerald-ink'
+                : isMidnight
+                  ? 'border-[#2D3D35] bg-[#1C2520] text-[#E6EDE9] hover:border-[#3D5247] hover:bg-[#232F28]'
+                  : 'border-sage-border bg-porcelain text-ink-secondary hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary'
+            }`}
+          >
+            {isEditMode ? (
+              <>
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Done Editing</span>
+              </>
+            ) : (
+              <>
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Edit Items</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Venue Header */}
@@ -136,23 +204,43 @@ export function ReceiptCard({
               value={bill.venueName}
               maxLength={80}
               onChange={(e) => onSetVenueName(e.target.value)}
-              className="w-full rounded-lg border border-sage-border-strong bg-porcelain px-3 py-1.5 text-center font-display text-2xl text-ink-primary"
+              className={`w-full rounded-lg border px-3 py-1.5 text-center text-2xl ${
+                isThermal ? 'font-mono text-lg uppercase' : 'font-display'
+              } ${
+                isMidnight
+                  ? 'border-[#32443A] bg-[#1B241F] text-[#F3F5F2]'
+                  : 'border-sage-border-strong bg-porcelain text-ink-primary'
+              }`}
               placeholder="Restaurant or venue name"
             />
           </div>
         ) : (
-          <h1 className="font-display text-2xl tracking-tight text-ink-primary sm:text-[30px]">
+          <h1
+            className={`tracking-tight ${primaryTextClass} ${
+              isThermal
+                ? 'font-mono text-xl font-bold uppercase tracking-wider sm:text-2xl'
+                : isBistro
+                  ? 'font-display text-3xl italic sm:text-[34px]'
+                  : 'font-display text-2xl sm:text-[30px]'
+            }`}
+          >
             {bill.venueName || 'Untitled Table Bill'}
           </h1>
         )}
-        <p className="mt-1 font-mono text-[11px] tracking-wider text-ink-muted uppercase tabular-nums">
+        <p className={`mt-1 font-mono text-[11px] tracking-wider uppercase tabular-nums ${mutedTextClass}`}>
           {formatReceiptDate(bill.createdAt)} • {bill.currency}
         </p>
       </div>
 
       {/* Line Items */}
       <div
-        className="receipt-notch-divider divide-y divide-sage-border/75 pt-2"
+        className={`${
+          isThermal
+            ? 'border-t-2 border-double border-[#CFC5B4] pt-2'
+            : isBistro
+              ? 'border-t border-[#E6DFD3] pt-2'
+              : 'receipt-notch-divider pt-2'
+        } divide-y ${dividerClass}`}
         role="list"
         aria-label="Receipt items"
       >
@@ -213,13 +301,19 @@ export function ReceiptCard({
                   }`}
                   className={`group relative flex w-full items-stretch gap-3 rounded-xl border px-2.5 py-2.5 text-left transition-all duration-150 ${
                     isClaimedByActive
-                      ? 'border-sage-border bg-sage-subtle/70 shadow-2xs'
-                      : 'border-transparent hover:bg-sage-subtle/40 active:scale-[0.995]'
+                      ? isMidnight
+                        ? 'border-[#2E3D35] bg-[#1C2520] shadow-2xs'
+                        : 'border-sage-border bg-sage-subtle/70 shadow-2xs'
+                      : isMidnight
+                        ? 'border-transparent hover:bg-[#1B241F] active:scale-[0.995]'
+                        : 'border-transparent hover:bg-sage-subtle/40 active:scale-[0.995]'
                   }`}
                 >
                   {/* Left vertical color-coded claim bar */}
                   <div
-                    className="flex w-1 shrink-0 flex-col overflow-hidden rounded-full bg-sage-border/80"
+                    className={`flex w-1 shrink-0 flex-col overflow-hidden rounded-full ${
+                      isMidnight ? 'bg-[#26332C]' : 'bg-sage-border/80'
+                    }`}
                     aria-hidden="true"
                   >
                     {claimants.length > 0 &&
@@ -236,20 +330,20 @@ export function ReceiptCard({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
                       <div className="flex min-w-0 items-baseline gap-2.5">
-                        <span className="shrink-0 font-mono text-[11px] font-medium text-ink-muted tabular-nums">
+                        <span className={`shrink-0 font-mono text-[11px] font-medium tabular-nums ${mutedTextClass}`}>
                           {String(idx + 1).padStart(2, '0')}
                         </span>
-                        <span className="truncate text-[14px] font-semibold text-ink-primary sm:text-[15px]">
+                        <span className={`truncate text-[14px] font-semibold sm:text-[15px] ${primaryTextClass}`}>
                           {item.name}
                         </span>
                       </div>
-                      <span className="shrink-0 font-mono text-[14px] font-semibold text-ink-primary tabular-nums sm:text-[15px]">
+                      <span className={`shrink-0 font-mono text-[14px] font-semibold tabular-nums sm:text-[15px] ${primaryTextClass}`}>
                         {formatMinorUnits(item.amountCents, bill.currency)}
                       </span>
                     </div>
 
                     {splitCount > 1 && (
-                      <p className="mt-0.5 pl-6 font-mono text-[11px] text-ink-muted tabular-nums">
+                      <p className={`mt-0.5 pl-6 font-mono text-[11px] tabular-nums ${mutedTextClass}`}>
                         Split {splitCount} ways •{' '}
                         {hasRemainder ? '~' : ''}
                         {formatMinorUnits(perPersonFloor, bill.currency)} each
@@ -295,7 +389,11 @@ export function ReceiptCard({
       {/* Inline Add New Line Item */}
       <form
         onSubmit={handleAddSubmit}
-        className="mt-4 rounded-xl border border-sage-border bg-sage-subtle/40 p-2"
+        className={`mt-4 rounded-xl border p-2 ${
+          isMidnight
+            ? 'border-[#26332C] bg-[#1B241F]'
+            : 'border-sage-border bg-sage-subtle/40'
+        }`}
       >
         <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
           <label htmlFor="add-item-name" className="sr-only">
@@ -311,7 +409,11 @@ export function ReceiptCard({
               if (addError) setAddError(null);
             }}
             placeholder="+ Add new line item..."
-            className="h-10 min-w-0 flex-1 rounded-lg border border-transparent bg-porcelain px-3 text-xs font-medium text-ink-primary placeholder:text-ink-muted focus:border-emerald-primary/40"
+            className={`h-10 min-w-0 flex-1 rounded-lg border border-transparent px-3 text-xs font-medium focus:border-emerald-primary/40 ${
+              isMidnight
+                ? 'bg-[#141A17] text-[#F3F5F2] placeholder:text-[#7E9087]'
+                : 'bg-porcelain text-ink-primary placeholder:text-ink-muted'
+            }`}
           />
 
           <label htmlFor="add-item-price" className="sr-only">
@@ -327,13 +429,21 @@ export function ReceiptCard({
               if (addError) setAddError(null);
             }}
             placeholder={currencyMeta.decimals === 0 ? '0' : '0.00'}
-            className="h-10 w-24 rounded-lg border border-transparent bg-porcelain px-2.5 text-right font-mono text-xs font-medium text-ink-primary tabular-nums placeholder:text-ink-muted focus:border-emerald-primary/40"
+            className={`h-10 w-24 rounded-lg border border-transparent px-2.5 text-right font-mono text-xs font-medium tabular-nums focus:border-emerald-primary/40 ${
+              isMidnight
+                ? 'bg-[#141A17] text-[#F3F5F2] placeholder:text-[#7E9087]'
+                : 'bg-porcelain text-ink-primary placeholder:text-ink-muted'
+            }`}
           />
 
           <button
             type="submit"
             disabled={bill.items.length >= 100}
-            className="inline-flex h-10 items-center gap-1 rounded-lg border border-sage-border-strong bg-porcelain px-3.5 text-xs font-semibold text-ink-primary transition-colors hover:bg-sage-subtle active:scale-[0.98] disabled:opacity-40"
+            className={`inline-flex h-10 items-center gap-1 rounded-lg border px-3.5 text-xs font-semibold transition-colors active:scale-[0.98] disabled:opacity-40 ${
+              isMidnight
+                ? 'border-[#32443A] bg-[#232F28] text-[#F3F5F2] hover:bg-[#2C3B32]'
+                : 'border-sage-border-strong bg-porcelain text-ink-primary hover:bg-sage-subtle'
+            }`}
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Add</span>
@@ -347,18 +457,32 @@ export function ReceiptCard({
       </form>
 
       {/* Receipt Totals & Tax Controls */}
-      <div className="receipt-notch-divider mt-6 space-y-3 pt-5 text-sm">
-        <div className="flex items-center justify-between text-ink-secondary">
+      <div
+        className={`mt-6 space-y-3 pt-5 text-sm ${
+          isThermal
+            ? 'border-t-2 border-double border-[#CFC5B4]'
+            : isBistro
+              ? 'border-t border-[#E6DFD3]'
+              : 'receipt-notch-divider'
+        }`}
+      >
+        <div className={`flex items-center justify-between ${secondaryTextClass}`}>
           <span>Subtotal</span>
-          <span className="font-mono font-medium text-ink-primary tabular-nums">
+          <span className={`font-mono font-medium tabular-nums ${primaryTextClass}`}>
             {formatMinorUnits(summary.subtotalCents, bill.currency)}
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-2 text-ink-secondary">
+        <div className={`flex items-center justify-between gap-2 ${secondaryTextClass}`}>
           <div className="flex items-center gap-2">
             <label htmlFor="service-charge-input">Service Charge</label>
-            <div className="inline-flex items-center rounded-md border border-sage-border bg-sage-subtle/60 px-1.5 py-0.5">
+            <div
+              className={`inline-flex items-center rounded-md border px-1.5 py-0.5 ${
+                isMidnight
+                  ? 'border-[#2E3D35] bg-[#1B241F]'
+                  : 'border-sage-border bg-sage-subtle/60'
+              }`}
+            >
               <input
                 id="service-charge-input"
                 type="number"
@@ -367,21 +491,27 @@ export function ReceiptCard({
                 step={0.5}
                 value={bill.serviceChargeRate}
                 onChange={(e) => onSetServiceChargeRate(Number(e.target.value))}
-                className="w-10 bg-transparent text-right font-mono text-xs font-semibold text-ink-primary tabular-nums focus:outline-none"
+                className={`w-10 bg-transparent text-right font-mono text-xs font-semibold tabular-nums focus:outline-none ${primaryTextClass}`}
                 aria-label="Service charge percentage"
               />
-              <span className="ml-0.5 font-mono text-[11px] text-ink-muted">%</span>
+              <span className={`ml-0.5 font-mono text-[11px] ${mutedTextClass}`}>%</span>
             </div>
           </div>
-          <span className="font-mono font-medium text-ink-primary tabular-nums">
+          <span className={`font-mono font-medium tabular-nums ${primaryTextClass}`}>
             {formatMinorUnits(summary.serviceChargeCents, bill.currency)}
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-2 text-ink-secondary">
+        <div className={`flex items-center justify-between gap-2 ${secondaryTextClass}`}>
           <div className="flex items-center gap-2">
             <label htmlFor="sst-input">SST</label>
-            <div className="inline-flex items-center rounded-md border border-sage-border bg-sage-subtle/60 px-1.5 py-0.5">
+            <div
+              className={`inline-flex items-center rounded-md border px-1.5 py-0.5 ${
+                isMidnight
+                  ? 'border-[#2E3D35] bg-[#1B241F]'
+                  : 'border-sage-border bg-sage-subtle/60'
+              }`}
+            >
               <input
                 id="sst-input"
                 type="number"
@@ -390,19 +520,19 @@ export function ReceiptCard({
                 step={0.5}
                 value={bill.sstRate}
                 onChange={(e) => onSetSstRate(Number(e.target.value))}
-                className="w-10 bg-transparent text-right font-mono text-xs font-semibold text-ink-primary tabular-nums focus:outline-none"
+                className={`w-10 bg-transparent text-right font-mono text-xs font-semibold tabular-nums focus:outline-none ${primaryTextClass}`}
                 aria-label="SST percentage"
               />
-              <span className="ml-0.5 font-mono text-[11px] text-ink-muted">%</span>
+              <span className={`ml-0.5 font-mono text-[11px] ${mutedTextClass}`}>%</span>
             </div>
           </div>
-          <span className="font-mono font-medium text-ink-primary tabular-nums">
+          <span className={`font-mono font-medium tabular-nums ${primaryTextClass}`}>
             {formatMinorUnits(summary.sstCents, bill.currency)}
           </span>
         </div>
 
         <div className="flex items-center justify-between pt-1">
-          <span className="text-xs font-medium text-ink-secondary">
+          <span className={`text-xs font-medium ${secondaryTextClass}`}>
             Split tax proportionally
           </span>
           <button
@@ -414,7 +544,9 @@ export function ReceiptCard({
             className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 ${
               bill.splitTaxProportionally
                 ? 'bg-emerald-primary'
-                : 'bg-sage-border-strong'
+                : isMidnight
+                  ? 'bg-[#2E3D35]'
+                  : 'bg-sage-border-strong'
             }`}
           >
             <span
@@ -425,11 +557,15 @@ export function ReceiptCard({
           </button>
         </div>
 
-        <div className="flex items-baseline justify-between border-t border-dashed border-sage-border-strong pt-4">
-          <span className="text-xs font-bold tracking-[0.08em] text-ink-primary uppercase">
+        <div
+          className={`flex items-baseline justify-between border-t border-dashed pt-4 ${
+            isMidnight ? 'border-[#32443A]' : 'border-sage-border-strong'
+          }`}
+        >
+          <span className={`text-xs font-bold tracking-[0.08em] uppercase ${primaryTextClass}`}>
             Grand Total
           </span>
-          <span className="font-mono text-xl font-bold tracking-tight text-ink-primary tabular-nums">
+          <span className={`font-mono text-xl font-bold tracking-tight tabular-nums ${primaryTextClass}`}>
             {formatMinorUnits(summary.grandTotalCents, bill.currency)}
           </span>
         </div>
