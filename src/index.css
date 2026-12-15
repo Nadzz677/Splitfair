@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+@theme {
+  /* Fonts */
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Sage Mist & Porcelain Surfaces */
+  --color-sage-canvas: #F3F5F2;
+  --color-porcelain: #FFFFFF;
+  --color-sage-subtle: #EDF1EC;
+  --color-sage-border: #E2E7E1;
+  --color-sage-border-strong: #CFD7CE;
+
+  /* Ink Hierarchy (WCAG AA >= 4.5:1) */
+  --color-ink-primary: #141C17;
+  --color-ink-secondary: #435048;
+  --color-ink-muted: #5C6B62;
+
+  /* Forest Emerald Primary Brand */
+  --color-emerald-primary: #166C46;
+  --color-emerald-hover: #115738;
+  --color-emerald-active: #0D462C;
+  --color-emerald-soft: #E6F4EC;
+  --color-emerald-ink: #145A3A;
+
+  /* Warning / Unassigned Accent */
+  --color-amber-soft: #FEF3C7;
+  --color-amber-ink: #92400E;
+
+  /* Shadows */
+  --shadow-receipt: 0 1px 2px rgba(20, 28, 23, 0.04), 0 12px 32px -8px rgba(20, 28, 23, 0.08);
+  --shadow-card: 0 1px 2px rgba(20, 28, 23, 0.04), 0 4px 12px -2px rgba(20, 28, 23, 0.04);
+  --shadow-sticky: 0 4px 20px -4px rgba(20, 28, 23, 0.08);
+
+  /* Easings */
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-sage-canvas);
+    color: var(--color-ink-primary);
+    scroll-behavior: smooth;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="switch"] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-emerald-primary);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tactile porcelain receipt surface with ultra-subtle paper grain */
+.receipt-paper {
+  background-color: var(--color-porcelain);
+  background-image: radial-gradient(rgba(20, 28, 23, 0.018) 1px, transparent 0);
+  background-size: 16px 16px;
+  box-shadow: var(--shadow-receipt);
+}
+
+/* Crisp serrated / perforated bottom receipt edge */
+.receipt-serrated {
+  position: relative;
+}
+
+.receipt-serrated::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -10px;
+  height: 10px;
+  background-image:
+    linear-gradient(135deg, #ffffff 50%, transparent 50%),
+    linear-gradient(225deg, #ffffff 50%, transparent 50%);
+  background-position: 0 0;
+  background-size: 14px 10px;
+  background-repeat: repeat-x;
+  filter: drop-shadow(0 3px 2px rgba(20, 28, 23, 0.05));
+  pointer-events: none;
+}
+
+@keyframes receiptItemEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-receipt-enter {
+  animation: receiptItemEnter 220ms var(--ease-spring) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
