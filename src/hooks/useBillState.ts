@@ -327,6 +327,20 @@ export function useBillState() {
     setBill((prev) => ({ ...prev, sstRate: clamped }));
   }, []);
 
+  const toggleServiceCharge = useCallback(() => {
+    setBill((prev) => ({
+      ...prev,
+      serviceChargeEnabled: !prev.serviceChargeEnabled,
+    }));
+  }, []);
+
+  const toggleSst = useCallback(() => {
+    setBill((prev) => ({
+      ...prev,
+      sstEnabled: !prev.sstEnabled,
+    }));
+  }, []);
+
   const toggleSplitTaxProportionally = useCallback(() => {
     setBill((prev) => ({
       ...prev,
@@ -464,6 +478,8 @@ export function useBillState() {
     setReceiptTheme,
     setServiceChargeRate,
     setSstRate,
+    toggleServiceCharge,
+    toggleSst,
     toggleSplitTaxProportionally,
     setVenueName,
     resetToBlankBill,

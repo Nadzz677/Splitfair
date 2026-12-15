@@ -55,6 +55,8 @@ describe('calculator', () => {
       createdAt: 1_700_000_000_000,
       currency: 'MYR',
       receiptTheme: 'classic',
+      serviceChargeEnabled: true,
+      sstEnabled: true,
       serviceChargeRate: 10,
       sstRate: 6,
       splitTaxProportionally: true,
@@ -93,6 +95,8 @@ describe('calculator', () => {
       createdAt: 1_700_000_000_000,
       currency: 'MYR',
       receiptTheme: 'classic',
+      serviceChargeEnabled: true,
+      sstEnabled: true,
       serviceChargeRate: 10,
       sstRate: 6,
       splitTaxProportionally: false,
@@ -134,6 +138,8 @@ describe('calculator', () => {
       createdAt: 1_700_000_000_000,
       currency: 'MYR',
       receiptTheme: 'classic',
+      serviceChargeEnabled: true,
+      sstEnabled: true,
       serviceChargeRate: 10,
       sstRate: 6,
       splitTaxProportionally: true,
@@ -192,5 +198,19 @@ describe('calculator', () => {
     const backToMyr = rescaleBillCurrency(jpyBill, 'MYR');
     expect(backToMyr.currency).toBe('MYR');
     expect(backToMyr.items[0].amountCents).toBe(3200);
+  });
+
+  it('zeroes Service Charge or SST when disabled while preserving stored rates', () => {
+    const bill = createSampleBill(1_700_000_000_000);
+    bill.serviceChargeEnabled = false;
+    bill.sstEnabled = false;
+
+    const summary = calculateBillSummary(bill);
+    expect(summary.serviceChargeCents).toBe(0);
+    expect(summary.sstCents).toBe(0);
+    expect(summary.totalTaxSvcCents).toBe(0);
+    expect(summary.grandTotalCents).toBe(11100);
+    expect(summary.settlements['d-nad'].taxSvcCents).toBe(0);
+    expect(summary.settlements['d-nad'].totalCents).toBe(4800);
   });
 });

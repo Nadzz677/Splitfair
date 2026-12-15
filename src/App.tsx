@@ -32,6 +32,8 @@ export default function App() {
     setReceiptTheme,
     setServiceChargeRate,
     setSstRate,
+    toggleServiceCharge,
+    toggleSst,
     toggleSplitTaxProportionally,
     setVenueName,
     resetToBlankBill,
@@ -87,6 +89,8 @@ export default function App() {
             onSetVenueName={setVenueName}
             onSetServiceChargeRate={setServiceChargeRate}
             onSetSstRate={setSstRate}
+            onToggleServiceCharge={toggleServiceCharge}
+            onToggleSst={toggleSst}
             onToggleSplitTaxProportionally={toggleSplitTaxProportionally}
             onSetReceiptTheme={setReceiptTheme}
           />

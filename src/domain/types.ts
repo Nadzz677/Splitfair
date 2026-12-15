@@ -167,6 +167,8 @@ export interface BillState {
   createdAt: number;
   currency: CurrencyCode;
   receiptTheme: ReceiptTheme;
+  serviceChargeEnabled: boolean;
+  sstEnabled: boolean;
   serviceChargeRate: number;
   sstRate: number;
   splitTaxProportionally: boolean;

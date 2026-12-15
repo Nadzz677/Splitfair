@@ -20,12 +20,12 @@ export function formatChatSummary(bill: BillState, summary: BillSummary): string
 
   lines.push('');
   lines.push(`Subtotal: ${formatMinorUnits(summary.subtotalCents, bill.currency)}`);
-  if (bill.serviceChargeRate > 0) {
+  if (bill.serviceChargeEnabled && bill.serviceChargeRate > 0) {
     lines.push(
       `Service Charge (${bill.serviceChargeRate}%): ${formatMinorUnits(summary.serviceChargeCents, bill.currency)}`,
     );
   }
-  if (bill.sstRate > 0) {
+  if (bill.sstEnabled && bill.sstRate > 0) {
     lines.push(
       `SST (${bill.sstRate}%): ${formatMinorUnits(summary.sstCents, bill.currency)}`,
     );

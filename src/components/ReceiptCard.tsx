@@ -25,6 +25,8 @@ interface ReceiptCardProps {
   onSetVenueName: (venueName: string) => void;
   onSetServiceChargeRate: (rate: number) => void;
   onSetSstRate: (rate: number) => void;
+  onToggleServiceCharge: () => void;
+  onToggleSst: () => void;
   onToggleSplitTaxProportionally: () => void;
   onSetReceiptTheme: (theme: ReceiptTheme) => void;
 }
@@ -53,6 +55,8 @@ export function ReceiptCard({
   onSetVenueName,
   onSetServiceChargeRate,
   onSetSstRate,
+  onToggleServiceCharge,
+  onToggleSst,
   onToggleSplitTaxProportionally,
   onSetReceiptTheme,
 }: ReceiptCardProps) {
@@ -460,10 +464,37 @@ export function ReceiptCard({
         </div>
 
         <div className={`flex items-center justify-between gap-2 ${secondaryTextClass}`}>
-          <div className="flex items-center gap-2">
-            <label htmlFor="service-charge-input">Service Charge</label>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={bill.serviceChargeEnabled}
+              aria-label="Enable Service Charge"
+              onClick={onToggleServiceCharge}
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ${
+                bill.serviceChargeEnabled
+                  ? 'bg-emerald-primary'
+                  : isMidnight
+                    ? 'bg-[#2E3D35]'
+                    : 'bg-sage-border-strong'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                  bill.serviceChargeEnabled ? 'translate-x-4.5' : 'translate-x-1'
+                }`}
+              />
+            </button>
+            <label
+              htmlFor="service-charge-input"
+              className={bill.serviceChargeEnabled ? '' : 'opacity-60 line-through'}
+            >
+              Service Charge
+            </label>
             <div
-              className={`inline-flex items-center rounded-md border px-1.5 py-0.5 ${
+              className={`inline-flex items-center rounded-md border px-1.5 py-0.5 transition-opacity ${
+                bill.serviceChargeEnabled ? '' : 'opacity-45'
+              } ${
                 isMidnight
                   ? 'border-[#2E3D35] bg-[#1B241F]'
                   : 'border-sage-border bg-sage-subtle/60'
@@ -475,6 +506,7 @@ export function ReceiptCard({
                 min={0}
                 max={50}
                 step={0.5}
+                disabled={!bill.serviceChargeEnabled}
                 value={bill.serviceChargeRate}
                 onChange={(e) => onSetServiceChargeRate(Number(e.target.value))}
                 className={`w-10 bg-transparent text-right font-mono text-xs font-semibold tabular-nums focus:outline-none ${primaryTextClass}`}
@@ -483,16 +515,47 @@ export function ReceiptCard({
               <span className={`ml-0.5 font-mono text-[11px] ${mutedTextClass}`}>%</span>
             </div>
           </div>
-          <span className={`font-mono font-medium tabular-nums ${primaryTextClass}`}>
+          <span
+            className={`font-mono font-medium tabular-nums ${
+              bill.serviceChargeEnabled ? primaryTextClass : `${mutedTextClass} line-through`
+            }`}
+          >
             {formatMinorUnits(summary.serviceChargeCents, bill.currency)}
           </span>
         </div>
 
         <div className={`flex items-center justify-between gap-2 ${secondaryTextClass}`}>
-          <div className="flex items-center gap-2">
-            <label htmlFor="sst-input">SST</label>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={bill.sstEnabled}
+              aria-label="Enable SST"
+              onClick={onToggleSst}
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ${
+                bill.sstEnabled
+                  ? 'bg-emerald-primary'
+                  : isMidnight
+                    ? 'bg-[#2E3D35]'
+                    : 'bg-sage-border-strong'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                  bill.sstEnabled ? 'translate-x-4.5' : 'translate-x-1'
+                }`}
+              />
+            </button>
+            <label
+              htmlFor="sst-input"
+              className={bill.sstEnabled ? '' : 'opacity-60 line-through'}
+            >
+              SST
+            </label>
             <div
-              className={`inline-flex items-center rounded-md border px-1.5 py-0.5 ${
+              className={`inline-flex items-center rounded-md border px-1.5 py-0.5 transition-opacity ${
+                bill.sstEnabled ? '' : 'opacity-45'
+              } ${
                 isMidnight
                   ? 'border-[#2E3D35] bg-[#1B241F]'
                   : 'border-sage-border bg-sage-subtle/60'
@@ -504,6 +567,7 @@ export function ReceiptCard({
                 min={0}
                 max={50}
                 step={0.5}
+                disabled={!bill.sstEnabled}
                 value={bill.sstRate}
                 onChange={(e) => onSetSstRate(Number(e.target.value))}
                 className={`w-10 bg-transparent text-right font-mono text-xs font-semibold tabular-nums focus:outline-none ${primaryTextClass}`}
@@ -512,7 +576,11 @@ export function ReceiptCard({
               <span className={`ml-0.5 font-mono text-[11px] ${mutedTextClass}`}>%</span>
             </div>
           </div>
-          <span className={`font-mono font-medium tabular-nums ${primaryTextClass}`}>
+          <span
+            className={`font-mono font-medium tabular-nums ${
+              bill.sstEnabled ? primaryTextClass : `${mutedTextClass} line-through`
+            }`}
+          >
             {formatMinorUnits(summary.sstCents, bill.currency)}
           </span>
         </div>

@@ -41,6 +41,8 @@ interface CompactBill {
   ca: number;
   cur: CurrencyCode;
   rt?: ReceiptTheme;
+  sce?: boolean;
+  sste?: boolean;
   sc: number;
   sst: number;
   sp: boolean;
@@ -194,6 +196,8 @@ export function validateAndSanitizeBill(raw: unknown): BillState | null {
     createdAt,
     currency,
     receiptTheme,
+    serviceChargeEnabled: Boolean(obj.sce ?? obj.serviceChargeEnabled ?? true),
+    sstEnabled: Boolean(obj.sste ?? obj.sstEnabled ?? true),
     serviceChargeRate: clampRate(obj.sc ?? obj.serviceChargeRate, 0),
     sstRate: clampRate(obj.sst ?? obj.sstRate, 0),
     splitTaxProportionally: Boolean(obj.sp ?? obj.splitTaxProportionally ?? true),
@@ -210,6 +214,8 @@ export function encodeBillToHash(bill: BillState): string {
     ca: bill.createdAt,
     cur: bill.currency,
     rt: bill.receiptTheme,
+    sce: bill.serviceChargeEnabled,
+    sste: bill.sstEnabled,
     sc: bill.serviceChargeRate,
     sst: bill.sstRate,
     sp: bill.splitTaxProportionally,

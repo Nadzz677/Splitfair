@@ -173,8 +173,12 @@ export function calculateBillSummary(bill: BillState): BillSummary {
   const unassignedSubtotalCents = subtotalCents - assignedSubtotalCents;
   const unassignedItemCount = bill.items.length - assignedItemCount;
 
-  const clampedSvcRate = Math.min(50, Math.max(0, bill.serviceChargeRate || 0));
-  const clampedSstRate = Math.min(50, Math.max(0, bill.sstRate || 0));
+  const clampedSvcRate = bill.serviceChargeEnabled
+    ? Math.min(50, Math.max(0, bill.serviceChargeRate || 0))
+    : 0;
+  const clampedSstRate = bill.sstEnabled
+    ? Math.min(50, Math.max(0, bill.sstRate || 0))
+    : 0;
 
   const serviceChargeCents = Math.round((subtotalCents * clampedSvcRate) / 100);
   const sstCents = Math.round((subtotalCents * clampedSstRate) / 100);

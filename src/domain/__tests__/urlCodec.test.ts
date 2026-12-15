@@ -108,4 +108,16 @@ describe('urlCodec', () => {
     });
     expect(invalidTheme?.receiptTheme).toBe('classic');
   });
+
+  it('round-trips serviceChargeEnabled and sstEnabled flags through URL hash', () => {
+    const sample = createSampleBill(1_700_000_000_000);
+    sample.serviceChargeEnabled = false;
+    sample.sstEnabled = false;
+
+    const hash = encodeBillToHash(sample);
+    const decoded = decodeBillFromHash(hash);
+
+    expect(decoded.bill?.serviceChargeEnabled).toBe(false);
+    expect(decoded.bill?.sstEnabled).toBe(false);
+  });
 });
