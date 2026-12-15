@@ -55,9 +55,11 @@ Dining out in groups creates a predictable friction point at the end of the meal
 
 All monetary calculations operate in **integer minor units (cents)** to eliminate IEEE-754 floating-point drift.
 
-### 4.1 Currency Support
+### 4.1 Currency Support & Minor-Unit Semantics
 - Supported currencies: `MYR` (`RM`, 2 decimals — default), `SGD` (`S$`, 2 decimals), `USD` (`$`, 2 decimals), `GBP` (`£`, 2 decimals), `EUR` (`€`, 2 decimals), `IDR` (`Rp`, 0 decimals), `JPY` (`¥`, 0 decimals), `THB` (`฿`, 2 decimals).
-- All amounts formatted with `tabular-nums` and currency symbol prefix (e.g., `RM 32.00`).
+- All amounts are stored as integer minor units of the active currency (`amountCents`: `1` = `RM 0.01` in 2-decimal currencies; `1` = `¥1` / `Rp 1` in 0-decimal currencies).
+- *(Builder call)* Switching currency mid-bill between a 2-decimal and 0-decimal currency preserves the major-unit numeric value (`Math.round(amount / 100)` for 2→0, `amount * 100` for 0→2) so `RM 32.00` converts to `¥32` rather than `¥3,200`.
+- All amounts formatted with `tabular-nums` and currency symbol prefix (e.g., `RM 32.00`, `¥1,200`).
 
 ### 4.2 Item Claims & Shared Splits
 - Each receipt line item has `id`, `name`, `amountCents` (non-negative integer), and `claimedBy: string[]` (ordered diner IDs).
@@ -79,9 +81,9 @@ Matching the reference screenshot (`Subtotal 111.00`, `10% Service Charge = 11.1
 - Rates are editable numeric inputs bounded to `0`–`50%` (supporting 1 decimal place, e.g., `6`, `8`, `10`).
 
 ### 4.4 Tax & Service Distribution (`Split tax proportionally` toggle)
-Let `activeDiners` be diners who have claimed at least one item (`baseCents > 0`), or all diners if even-split mode is selected and someone has 0 items?
-- **Proportional mode (default ON):** Each diner's exact tax/service weight is `dinerBaseCents / assignedSubtotalCents`. We allocate `assignedTaxSvcCents` (when all items are assigned, `totalTaxSvcCents`; when partially assigned, `Math.round(totalTaxSvcCents * (assignedSubtotalCents / subtotalCents))` so unassigned items' tax isn't prematurely dumped onto one diner) using the **Hamilton / largest-remainder method** across diners. When all items are assigned, `sum(diner.totalCents) === grandTotalCents` is guaranteed.
-- **Even mode (toggle OFF):** `assignedTaxSvcCents` (or `totalTaxSvcCents` when all items are assigned) is split equally across all active diners (or all diners if any diner exists and at least one item is assigned) using the largest-remainder method so `sum(diner.taxSvcCents) === allocatedTaxSvcCents`.
+Let `activeDiners` be diners who have claimed at least one item (`baseCents > 0`).
+- **Proportional mode (default ON):** Each active diner's exact tax/service weight is `dinerBaseCents / assignedSubtotalCents`. We allocate `assignedTaxSvcCents` (when all items are assigned, `totalTaxSvcCents`; when partially assigned, `Math.round(totalTaxSvcCents * (assignedSubtotalCents / subtotalCents))` so unassigned items' tax isn't prematurely dumped onto one diner) using the **Hamilton / largest-remainder method** across active diners. When all items are assigned, `sum(diner.totalCents) === grandTotalCents` is guaranteed.
+- **Even mode (toggle OFF):** *(Builder call)* `assignedTaxSvcCents` (or `totalTaxSvcCents` when all items are assigned) is split equally across **active diners (`baseCents > 0`) only** using the largest-remainder method, so a diner who hasn't claimed any dish yet isn't charged tax on `0.00` of food. If no items are assigned yet, every diner's tax is `0`.
 
 ---
 
@@ -122,8 +124,8 @@ interface BillState {
   - Store `bills`: persists current `BillState` keyed by `"current"` with `expiresAt = createdAt + 24 * 60 * 60 * 1000`. On app boot, if `Date.now() > expiresAt`, the record (and any associated QR blob) is automatically purged and a fresh table is initialized.
   - Store `assets`: persists optional `hostQr` blob (`image/png`, `image/jpeg`, `image/webp` only, max 2 MB) locally on the host's device. Never serialized into the URL hash.
 - **URL Snapshot (`#s=<compressed>`):**
-  - Clicking **Share Table** serializes a compact schema of `BillState` (excluding `hostQr`), compresses it with `lz-string` (`compressToEncodedURIComponent`), updates/copies `window.location.origin + window.location.pathname + "#s=" + encoded`, and displays a tactile toast (`Table link copied`).
-  - Opening a URL with `#s=...` validates & sanitizes the decoded payload (strict runtime schema checks, length caps, numeric bounds, safe plain-text strings) before loading it into state and saving to local IndexedDB. Malformed or oversized hashes safely fall back to the default bill with a non-blocking notice.
+  - *(Builder call)* Clicking **Share Table** serializes a compact schema of `BillState` (excluding `hostQr`), compresses it with `lz-string` (`compressToEncodedURIComponent`), copies `window.location.origin + window.location.pathname + "#s=" + encoded` to the clipboard without mutating the host's address bar (preventing stale-hash re-imports on reload), and displays a tactile toast (`Table link copied`).
+  - *(Builder call)* Opening a URL with `#s=...` validates & sanitizes the decoded payload (strict runtime schema checks, length caps, numeric bounds, safe plain-text strings), loads it into state and local IndexedDB, and immediately strips `#s=...` via `history.replaceState` so subsequent edits and refreshes persist cleanly. If the user already had a different local bill in IndexedDB, a toast offers a one-click **Restore previous bill** undo action. Malformed or oversized hashes safely fall back to the local/default bill with a non-blocking notice.
 
 ### 5.3 Client-Side OCR (`tesseract.js`)
 - Dynamically imported (`import('tesseract.js')`) only when the user clicks **Scan Receipt (Local OCR)** so initial bundle stays small.
