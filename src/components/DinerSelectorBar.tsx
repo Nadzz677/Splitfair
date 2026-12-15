@@ -1,0 +1,195 @@
+import { Plus, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  getDinerColor,
+  type BillSummary,
+  type Diner,
+} from '../domain/types';
+
+interface DinerSelectorBarProps {
+  diners: Diner[];
+  activeDinerId: string;
+  summary: BillSummary;
+  isEditMode: boolean;
+  onSelectDiner: (id: string) => void;
+  onAddDiner: (name: string) => void;
+  onRemoveDiner: (id: string) => void;
+}
+
+export function DinerSelectorBar({
+  diners,
+  activeDinerId,
+  summary,
+  isEditMode,
+  onSelectDiner,
+  onAddDiner,
+  onRemoveDiner,
+}: DinerSelectorBarProps) {
+  const [isAdding, setIsAdding] = useState(false);
+  const [newName, setNewName] = useState('');
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (isAdding) {
+      inputRef.current?.focus();
+    }
+  }, [isAdding]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = newName.trim();
+    if (!cleaned) {
+      setIsAdding(false);
+      return;
+    }
+    onAddDiner(cleaned);
+    setNewName('');
+    setIsAdding(false);
+  };
+
+  return (
+    <section
+      aria-label="Active diner selector"
+      className="sticky top-3 z-20 rounded-2xl border border-sage-border bg-porcelain/95 px-4 pt-3.5 pb-3 shadow-sticky backdrop-blur-sm sm:px-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[13px] font-medium text-ink-secondary">
+          Select a person, then tap dishes to claim or split
+        </p>
+
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="radiogroup"
+          aria-label="Diners at this table"
+        >
+          {diners.map((diner) => {
+            const color = getDinerColor(diner.colorIndex);
+            const isActive = diner.id === activeDinerId;
+            return (
+              <div key={diner.id} className="inline-flex items-center">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={isActive}
+                  onClick={() => onSelectDiner(diner.id)}
+                  style={{
+                    backgroundColor: color.pillBg,
+                    color: color.pillText,
+                    borderColor: isActive ? color.activeBorder : 'transparent',
+                  }}
+                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-[0.97] ${
+                    isActive
+                      ? 'shadow-xs ring-2 ring-offset-1 ring-emerald-primary/20'
+                      : 'opacity-85 hover:opacity-100'
+                  }`}
+                >
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: color.dot }}
+                    aria-hidden="true"
+                  />
+                  <span>{diner.name}</span>
+                </button>
+                {isEditMode && diners.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => onRemoveDiner(diner.id)}
+                    aria-label={`Remove ${diner.name}`}
+                    className="ml-0.5 inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-sage-subtle hover:text-ink-primary"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+
+          {isAdding ? (
+            <form onSubmit={handleSubmit} className="inline-flex items-center gap-1.5">
+              <label htmlFor="new-diner-input" className="sr-only">
+                Person name
+              </label>
+              <input
+                ref={inputRef}
+                id="new-diner-input"
+                type="text"
+                value={newName}
+                maxLength={40}
+                onChange={(e) => setNewName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setNewName('');
+                    setIsAdding(false);
+                  }
+                }}
+                placeholder="Name..."
+                className="h-9 w-28 rounded-lg border border-sage-border-strong bg-porcelain px-2.5 text-xs text-ink-primary placeholder:text-ink-muted"
+              />
+              <button
+                type="submit"
+                className="h-9 rounded-lg bg-emerald-primary px-2.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-hover"
+              >
+                Add
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewName('');
+                  setIsAdding(false);
+                }}
+                aria-label="Cancel adding person"
+                className="inline-flex h-9 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-sage-subtle hover:text-ink-primary"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsAdding(true)}
+              disabled={diners.length >= 20}
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-dashed border-sage-border-strong bg-porcelain px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:border-ink-muted hover:bg-sage-subtle hover:text-ink-primary disabled:opacity-40"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Add Person</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Live segmented proportional share bar */}
+      <div
+        className="mt-3 flex h-1.5 w-full overflow-hidden rounded-full bg-sage-subtle"
+        role="img"
+        aria-label={
+          summary.assignedSubtotalCents > 0
+            ? `Bill share distribution: ${diners
+                .map((d) => {
+                  const pct = Math.round(summary.settlements[d.id]?.sharePercent ?? 0);
+                  return `${d.name} ${pct}%`;
+                })
+                .join(', ')}`
+            : 'No dishes claimed yet'
+        }
+      >
+        {diners.map((diner) => {
+          const settlement = summary.settlements[diner.id];
+          const pct = settlement?.sharePercent ?? 0;
+          if (pct <= 0) return null;
+          const color = getDinerColor(diner.colorIndex);
+          return (
+            <div
+              key={diner.id}
+              style={{
+                width: `${pct}%`,
+                backgroundColor: color.bar,
+              }}
+              className="h-full transition-all duration-300 ease-out first:rounded-l-full last:rounded-r-full"
+              title={`${diner.name}: ${Math.round(pct)}%`}
+            />
+          );
+        })}
+      </div>
+    </section>
+  );
+}
