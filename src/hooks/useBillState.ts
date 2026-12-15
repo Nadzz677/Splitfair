@@ -1,0 +1,457 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  calculateBillSummary,
+  rescaleBillCurrency,
+} from '../domain/calculator';
+import { formatChatSummary } from '../domain/chatSummary';
+import type { ParsedReceiptItem } from '../domain/ocrParser';
+import { createBlankBill, createSampleBill } from '../domain/sampleBill';
+import {
+  DINER_PALETTE,
+  type BillState,
+  type CurrencyCode,
+} from '../domain/types';
+import { decodeBillFromHash, encodeBillToHash } from '../domain/urlCodec';
+import {
+  MAX_QR_FILE_BYTES,
+  clearHostQr,
+  getRemainingHours,
+  loadHostQr,
+  loadStoredBill,
+  saveHostQr,
+  saveStoredBill,
+  validateImageFile,
+} from '../storage/indexedDb';
+
+export interface ToastMessage {
+  id: number;
+  text: string;
+  tone?: 'default' | 'success' | 'error';
+  canUndo?: boolean;
+}
+
+function createId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export function useBillState() {
+  const [bill, setBill] = useState<BillState>(() => createSampleBill());
+  const [activeDinerId, setActiveDinerId] = useState<string>('d-nad');
+  const [isHydrated, setIsHydrated] = useState<boolean>(false);
+  const [qrUrl, setQrUrl] = useState<string | null>(null);
+  const [qrError, setQrError] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  const undoSnapshotRef = useRef<BillState | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const qrUrlRef = useRef<string | null>(null);
+
+  const showToast = useCallback(
+    (
+      text: string,
+      options?: { tone?: 'default' | 'success' | 'error'; canUndo?: boolean },
+    ) => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      setToast({
+        id: Date.now(),
+        text,
+        tone: options?.tone ?? 'default',
+        canUndo: options?.canUndo ?? false,
+      });
+      toastTimerRef.current = window.setTimeout(() => {
+        setToast(null);
+      }, options?.canUndo ? 6500 : 3200);
+    },
+    [],
+  );
+
+  const dismissToast = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToast(null);
+  }, []);
+
+  // Boot: check URL hash -> IndexedDB -> sample bill
+  useEffect(() => {
+    let cancelled = false;
+
+    async function hydrate() {
+      const [stored, storedQr] = await Promise.all([
+        loadStoredBill(),
+        loadHostQr(),
+      ]);
+      if (cancelled) return;
+
+      if (storedQr) {
+        const nextUrl = URL.createObjectURL(storedQr);
+        qrUrlRef.current = nextUrl;
+        setQrUrl(nextUrl);
+      }
+
+      const rawHash = window.location.hash;
+      if (rawHash && rawHash.startsWith('#s=')) {
+        const decoded = decodeBillFromHash(rawHash);
+        // Strip hash immediately so subsequent edits survive reloads
+        window.history.replaceState(
+          null,
+          '',
+          window.location.pathname + window.location.search,
+        );
+
+        if (decoded.bill) {
+          if (stored && !stored.expired) {
+            undoSnapshotRef.current = stored.bill;
+            showToast(`Loaded Table #${decoded.bill.roomCode} from shared link`, {
+              tone: 'success',
+              canUndo: true,
+            });
+          } else {
+            showToast(`Loaded Table #${decoded.bill.roomCode} from shared link`, {
+              tone: 'success',
+            });
+          }
+          setBill(decoded.bill);
+          setActiveDinerId(decoded.bill.diners[0]?.id ?? '');
+          await saveStoredBill(decoded.bill);
+          setIsHydrated(true);
+          return;
+        } else if (decoded.error) {
+          showToast(decoded.error, { tone: 'error' });
+        }
+      }
+
+      if (stored && !stored.expired) {
+        setBill(stored.bill);
+        setActiveDinerId(stored.bill.diners[0]?.id ?? '');
+      } else {
+        const initial = createSampleBill();
+        setBill(initial);
+        setActiveDinerId(initial.diners[0]?.id ?? '');
+        if (stored?.expired) {
+          showToast('Previous table auto-cleared after 24h.', {
+            tone: 'default',
+          });
+        }
+      }
+
+      setIsHydrated(true);
+    }
+
+    hydrate();
+
+    return () => {
+      cancelled = true;
+      if (qrUrlRef.current) {
+        URL.revokeObjectURL(qrUrlRef.current);
+        qrUrlRef.current = null;
+      }
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, [showToast]);
+
+  // Persist bill changes to IndexedDB after initial hydration
+  useEffect(() => {
+    if (!isHydrated) return;
+    void saveStoredBill(bill);
+  }, [bill, isHydrated]);
+
+  const summary = useMemo(() => calculateBillSummary(bill), [bill]);
+  const remainingHours = useMemo(
+    () => getRemainingHours(bill.createdAt),
+    [bill.createdAt],
+  );
+
+  const toggleItemClaim = useCallback(
+    (itemId: string, dinerIdOverride?: string) => {
+      const targetDinerId = dinerIdOverride ?? activeDinerId;
+      if (!targetDinerId) return;
+
+      setBill((prev) => ({
+        ...prev,
+        items: prev.items.map((item) => {
+          if (item.id !== itemId) return item;
+          const exists = item.claimedBy.includes(targetDinerId);
+          return {
+            ...item,
+            claimedBy: exists
+              ? item.claimedBy.filter((id) => id !== targetDinerId)
+              : [...item.claimedBy, targetDinerId],
+          };
+        }),
+      }));
+    },
+    [activeDinerId],
+  );
+
+  const addItem = useCallback((name: string, amountCents: number) => {
+    const cleaned = name.trim().slice(0, 80);
+    if (!cleaned) return;
+    const safeAmount = Math.max(0, Math.round(amountCents));
+
+    setBill((prev) => {
+      if (prev.items.length >= 100) return prev;
+      return {
+        ...prev,
+        items: [
+          ...prev.items,
+          {
+            id: createId('i'),
+            name: cleaned,
+            amountCents: safeAmount,
+            claimedBy: [],
+          },
+        ],
+      };
+    });
+  }, []);
+
+  const updateItem = useCallback(
+    (itemId: string, name: string, amountCents: number) => {
+      const cleaned = name.trim().slice(0, 80);
+      if (!cleaned) return;
+      const safeAmount = Math.max(0, Math.round(amountCents));
+
+      setBill((prev) => ({
+        ...prev,
+        items: prev.items.map((item) =>
+          item.id === itemId
+            ? { ...item, name: cleaned, amountCents: safeAmount }
+            : item,
+        ),
+      }));
+    },
+    [],
+  );
+
+  const removeItem = useCallback((itemId: string) => {
+    setBill((prev) => ({
+      ...prev,
+      items: prev.items.filter((item) => item.id !== itemId),
+    }));
+  }, []);
+
+  const addDiner = useCallback((name: string) => {
+    const cleaned = name.trim().slice(0, 40);
+    if (!cleaned) return;
+
+    const newId = createId('d');
+    setBill((prev) => {
+      if (prev.diners.length >= 20) return prev;
+      const usedColors = new Set(prev.diners.map((d) => d.colorIndex));
+      let nextColor = prev.diners.length % DINER_PALETTE.length;
+      for (let i = 0; i < DINER_PALETTE.length; i++) {
+        if (!usedColors.has(i)) {
+          nextColor = i;
+          break;
+        }
+      }
+      return {
+        ...prev,
+        diners: [
+          ...prev.diners,
+          { id: newId, name: cleaned, colorIndex: nextColor, paid: false },
+        ],
+      };
+    });
+    setActiveDinerId(newId);
+  }, []);
+
+  const removeDiner = useCallback(
+    (dinerId: string) => {
+      setBill((prev) => {
+        if (prev.diners.length <= 1) return prev;
+        const remaining = prev.diners.filter((d) => d.id !== dinerId);
+        if (activeDinerId === dinerId) {
+          setActiveDinerId(remaining[0]?.id ?? '');
+        }
+        return {
+          ...prev,
+          diners: remaining,
+          items: prev.items.map((item) => ({
+            ...item,
+            claimedBy: item.claimedBy.filter((id) => id !== dinerId),
+          })),
+        };
+      });
+    },
+    [activeDinerId],
+  );
+
+  const toggleDinerPaid = useCallback((dinerId: string) => {
+    setBill((prev) => ({
+      ...prev,
+      diners: prev.diners.map((d) =>
+        d.id === dinerId ? { ...d, paid: !d.paid } : d,
+      ),
+    }));
+  }, []);
+
+  const setCurrency = useCallback((nextCurrency: CurrencyCode) => {
+    setBill((prev) => rescaleBillCurrency(prev, nextCurrency));
+  }, []);
+
+  const setServiceChargeRate = useCallback((rate: number) => {
+    const clamped = Number.isFinite(rate)
+      ? Math.round(Math.min(50, Math.max(0, rate)) * 10) / 10
+      : 0;
+    setBill((prev) => ({ ...prev, serviceChargeRate: clamped }));
+  }, []);
+
+  const setSstRate = useCallback((rate: number) => {
+    const clamped = Number.isFinite(rate)
+      ? Math.round(Math.min(50, Math.max(0, rate)) * 10) / 10
+      : 0;
+    setBill((prev) => ({ ...prev, sstRate: clamped }));
+  }, []);
+
+  const toggleSplitTaxProportionally = useCallback(() => {
+    setBill((prev) => ({
+      ...prev,
+      splitTaxProportionally: !prev.splitTaxProportionally,
+    }));
+  }, []);
+
+  const setVenueName = useCallback((venueName: string) => {
+    setBill((prev) => ({
+      ...prev,
+      venueName: venueName.slice(0, 80),
+    }));
+  }, []);
+
+  const resetToBlankBill = useCallback(() => {
+    undoSnapshotRef.current = bill;
+    const blank = createBlankBill(bill.currency);
+    setBill(blank);
+    setActiveDinerId(blank.diners[0]?.id ?? '');
+    showToast('Started a blank bill.', { tone: 'default', canUndo: true });
+  }, [bill, showToast]);
+
+  const restoreUndoBill = useCallback(() => {
+    if (!undoSnapshotRef.current) return;
+    const previous = undoSnapshotRef.current;
+    undoSnapshotRef.current = null;
+    setBill(previous);
+    setActiveDinerId(previous.diners[0]?.id ?? '');
+    dismissToast();
+  }, [dismissToast]);
+
+  const shareTableLink = useCallback(async () => {
+    const hash = encodeBillToHash(bill);
+    const url = `${window.location.origin}${window.location.pathname}${hash}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast('Table link copied — share it in chat!', { tone: 'success' });
+      return true;
+    } catch {
+      showToast('Could not access clipboard. Copy the link from your browser.', {
+        tone: 'error',
+      });
+      return false;
+    }
+  }, [bill, showToast]);
+
+  const copyChatSummary = useCallback(async () => {
+    const text = formatChatSummary(bill, summary);
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Settlement summary copied for chat!', { tone: 'success' });
+      return true;
+    } catch {
+      showToast('Could not copy summary to clipboard.', { tone: 'error' });
+      return false;
+    }
+  }, [bill, summary, showToast]);
+
+  const uploadQrImage = useCallback(
+    async (file: File) => {
+      setQrError(null);
+      const check = await validateImageFile(file, MAX_QR_FILE_BYTES);
+      if (!check.valid) {
+        setQrError(check.reason);
+        return false;
+      }
+
+      await saveHostQr(file);
+      if (qrUrlRef.current) {
+        URL.revokeObjectURL(qrUrlRef.current);
+      }
+      const nextUrl = URL.createObjectURL(file);
+      qrUrlRef.current = nextUrl;
+      setQrUrl(nextUrl);
+      showToast('Host QR saved locally on this device.', { tone: 'success' });
+      return true;
+    },
+    [showToast],
+  );
+
+  const removeQrImage = useCallback(async () => {
+    await clearHostQr();
+    if (qrUrlRef.current) {
+      URL.revokeObjectURL(qrUrlRef.current);
+      qrUrlRef.current = null;
+    }
+    setQrUrl(null);
+    setQrError(null);
+    showToast('Host QR removed.', { tone: 'default' });
+  }, [showToast]);
+
+  const importOcrItems = useCallback(
+    (parsed: ParsedReceiptItem[], mode: 'append' | 'replace') => {
+      const mapped = parsed.map((item) => ({
+        id: createId('i'),
+        name: item.name.trim().slice(0, 80),
+        amountCents: Math.max(0, Math.round(item.amountCents)),
+        claimedBy: [] as string[],
+      }));
+
+      setBill((prev) => ({
+        ...prev,
+        items:
+          mode === 'replace'
+            ? mapped.slice(0, 100)
+            : [...prev.items, ...mapped].slice(0, 100),
+      }));
+      showToast(
+        `Added ${mapped.length} scanned ${mapped.length === 1 ? 'item' : 'items'} to receipt.`,
+        { tone: 'success' },
+      );
+    },
+    [showToast],
+  );
+
+  return {
+    bill,
+    summary,
+    activeDinerId,
+    setActiveDinerId,
+    remainingHours,
+    qrUrl,
+    qrError,
+    toast,
+    dismissToast,
+    toggleItemClaim,
+    addItem,
+    updateItem,
+    removeItem,
+    addDiner,
+    removeDiner,
+    toggleDinerPaid,
+    setCurrency,
+    setServiceChargeRate,
+    setSstRate,
+    toggleSplitTaxProportionally,
+    setVenueName,
+    resetToBlankBill,
+    restoreUndoBill,
+    shareTableLink,
+    copyChatSummary,
+    uploadQrImage,
+    removeQrImage,
+    importOcrItems,
+  };
+}
