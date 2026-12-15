@@ -270,6 +270,17 @@ export function useBillState() {
     setActiveDinerId(newId);
   }, []);
 
+  const renameDiner = useCallback((dinerId: string, name: string) => {
+    const cleaned = name.trim().slice(0, 40);
+    if (!cleaned) return;
+    setBill((prev) => ({
+      ...prev,
+      diners: prev.diners.map((d) =>
+        d.id === dinerId ? { ...d, name: cleaned } : d,
+      ),
+    }));
+  }, []);
+
   const removeDiner = useCallback((dinerId: string) => {
     setBill((prev) => {
       if (prev.diners.length <= 1) return prev;
@@ -441,6 +452,7 @@ export function useBillState() {
     updateItem,
     removeItem,
     addDiner,
+    renameDiner,
     removeDiner,
     toggleDinerPaid,
     setCurrency,

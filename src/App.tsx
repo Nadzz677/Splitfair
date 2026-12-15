@@ -25,6 +25,7 @@ export default function App() {
     updateItem,
     removeItem,
     addDiner,
+    renameDiner,
     removeDiner,
     toggleDinerPaid,
     setCurrency,
@@ -66,6 +67,7 @@ export default function App() {
           isEditMode={isEditMode}
           onSelectDiner={setActiveDinerId}
           onAddDiner={addDiner}
+          onRenameDiner={renameDiner}
           onRemoveDiner={removeDiner}
         />
 
@@ -94,6 +96,7 @@ export default function App() {
             qrUrl={qrUrl}
             qrError={qrError}
             onSelectDiner={setActiveDinerId}
+            onRenameDiner={renameDiner}
             onTogglePaid={toggleDinerPaid}
             onCopySummary={copyChatSummary}
             onUploadQr={uploadQrImage}

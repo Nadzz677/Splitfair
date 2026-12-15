@@ -1,4 +1,4 @@
-import { Camera, Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Camera, Check, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { formatMinorUnits, parsePriceToMinorUnits } from '../domain/calculator';
 import {
@@ -16,7 +16,7 @@ interface ReceiptCardProps {
   isEditMode: boolean;
   onToggleEditMode: () => void;
   onOpenOcr: () => void;
-  onToggleItemClaim: (itemId: string) => void;
+  onToggleItemClaim: (itemId: string, dinerIdOverride?: string) => void;
   onAddItem: (name: string, amountCents: number) => void;
   onUpdateItem: (itemId: string, name: string, amountCents: number) => void;
   onRemoveItem: (itemId: string) => void;
@@ -55,6 +55,7 @@ export function ReceiptCard({
   const [newName, setNewName] = useState('');
   const [newPrice, setNewPrice] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
+  const [assigningItemId, setAssigningItemId] = useState<string | null>(null);
 
   const dinerMap = useMemo(() => {
     const map = new Map<string, Diner>();
@@ -185,6 +186,9 @@ export function ReceiptCard({
                   name={item.name}
                   amountCents={item.amountCents}
                   currency={bill.currency}
+                  diners={bill.diners}
+                  claimedBy={item.claimedBy}
+                  onToggleClaim={(dinerId) => onToggleItemClaim(item.id, dinerId)}
                   onSave={(nextName, nextCents) =>
                     onUpdateItem(item.id, nextName, nextCents)
                   }
@@ -193,22 +197,31 @@ export function ReceiptCard({
               );
             }
 
+            const isAssigningOpen = assigningItemId === item.id;
+
             return (
               <div
                 key={item.id}
                 role="listitem"
                 className="animate-receipt-enter py-2"
               >
-                <button
-                  type="button"
+                <div
+                  role="button"
+                  tabIndex={0}
                   onClick={() => onToggleItemClaim(item.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onToggleItemClaim(item.id);
+                    }
+                  }}
                   aria-pressed={isClaimedByActive}
                   aria-label={`${item.name}, ${formatMinorUnits(item.amountCents, bill.currency)}. ${
                     isClaimedByActive
                       ? `Claimed by ${activeDiner?.name ?? 'selected person'}. Tap to unclaim.`
                       : `Tap to claim for ${activeDiner?.name ?? 'selected person'}.`
                   }`}
-                  className={`group relative flex w-full items-stretch gap-3 rounded-xl border px-2.5 py-2.5 text-left transition-all duration-150 ${
+                  className={`group relative flex w-full cursor-pointer items-stretch gap-3 rounded-xl border px-2.5 py-2.5 text-left transition-all duration-150 ${
                     isClaimedByActive
                       ? 'border-sage-border bg-sage-subtle/70 shadow-2xs'
                       : 'border-transparent hover:bg-sage-subtle/40 active:scale-[0.995]'
@@ -280,9 +293,73 @@ export function ReceiptCard({
                           );
                         })
                       )}
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setAssigningItemId((prev) =>
+                            prev === item.id ? null : item.id,
+                          );
+                        }}
+                        aria-expanded={isAssigningOpen}
+                        aria-label={`Assign ${item.name} manually`}
+                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                          isAssigningOpen
+                            ? 'border-emerald-primary bg-emerald-soft text-emerald-ink'
+                            : 'border-sage-border bg-porcelain text-ink-muted hover:border-sage-border-strong hover:text-ink-primary'
+                        }`}
+                      >
+                        <Users className="h-3 w-3" aria-hidden="true" />
+                        <span>Assign</span>
+                      </button>
                     </div>
+
+                    {isAssigningOpen && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="mt-2.5 ml-6 flex flex-wrap items-center gap-1.5 rounded-xl border border-sage-border bg-porcelain p-2 shadow-xs"
+                      >
+                        <span className="mr-1 text-[11px] font-medium text-ink-muted">
+                          Split between:
+                        </span>
+                        {bill.diners.map((d) => {
+                          const color = getDinerColor(d.colorIndex);
+                          const checked = item.claimedBy.includes(d.id);
+                          return (
+                            <button
+                              key={d.id}
+                              type="button"
+                              aria-pressed={checked}
+                              onClick={() => onToggleItemClaim(item.id, d.id)}
+                              style={{
+                                backgroundColor: checked ? color.pillBg : undefined,
+                                color: checked ? color.pillText : undefined,
+                                borderColor: checked ? color.activeBorder : undefined,
+                              }}
+                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                                checked
+                                  ? 'shadow-2xs'
+                                  : 'border-sage-border bg-sage-subtle/50 text-ink-secondary hover:bg-sage-subtle'
+                              }`}
+                            >
+                              {checked ? (
+                                <Check className="h-3 w-3" aria-hidden="true" />
+                              ) : (
+                                <span
+                                  className="h-1.5 w-1.5 rounded-full"
+                                  style={{ backgroundColor: color.dot }}
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span>{d.name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                </button>
+                </div>
               </div>
             );
           })
@@ -440,6 +517,9 @@ interface EditableReceiptRowProps {
   name: string;
   amountCents: number;
   currency: BillState['currency'];
+  diners: Diner[];
+  claimedBy: string[];
+  onToggleClaim: (dinerId: string) => void;
   onSave: (name: string, amountCents: number) => void;
   onRemove: () => void;
 }
@@ -449,6 +529,9 @@ function EditableReceiptRow({
   name,
   amountCents,
   currency,
+  diners,
+  claimedBy,
+  onToggleClaim,
   onSave,
   onRemove,
 }: EditableReceiptRowProps) {
@@ -466,36 +549,65 @@ function EditableReceiptRow({
   };
 
   return (
-    <div role="listitem" className="flex items-center gap-2 py-2.5">
-      <span className="w-5 shrink-0 font-mono text-[11px] text-ink-muted tabular-nums">
-        {String(index + 1).padStart(2, '0')}
-      </span>
-      <input
-        type="text"
-        value={draftName}
-        maxLength={80}
-        onChange={(e) => setDraftName(e.target.value)}
-        onBlur={commit}
-        aria-label={`Edit item ${index + 1} name`}
-        className="h-9 min-w-0 flex-1 rounded-lg border border-sage-border-strong bg-porcelain px-2.5 text-xs font-medium text-ink-primary"
-      />
-      <input
-        type="text"
-        inputMode="decimal"
-        value={draftPrice}
-        onChange={(e) => setDraftPrice(e.target.value)}
-        onBlur={commit}
-        aria-label={`Edit item ${index + 1} price`}
-        className="h-9 w-24 rounded-lg border border-sage-border-strong bg-porcelain px-2 text-right font-mono text-xs font-medium text-ink-primary tabular-nums"
-      />
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label={`Delete ${name}`}
-        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-sage-subtle hover:text-amber-ink"
-      >
-        <Trash2 className="h-4 w-4" aria-hidden="true" />
-      </button>
+    <div role="listitem" className="space-y-2 py-2.5">
+      <div className="flex items-center gap-2">
+        <span className="w-5 shrink-0 font-mono text-[11px] text-ink-muted tabular-nums">
+          {String(index + 1).padStart(2, '0')}
+        </span>
+        <input
+          type="text"
+          value={draftName}
+          maxLength={80}
+          onChange={(e) => setDraftName(e.target.value)}
+          onBlur={commit}
+          aria-label={`Edit item ${index + 1} name`}
+          className="h-9 min-w-0 flex-1 rounded-lg border border-sage-border-strong bg-porcelain px-2.5 text-xs font-medium text-ink-primary"
+        />
+        <input
+          type="text"
+          inputMode="decimal"
+          value={draftPrice}
+          onChange={(e) => setDraftPrice(e.target.value)}
+          onBlur={commit}
+          aria-label={`Edit item ${index + 1} price`}
+          className="h-9 w-24 rounded-lg border border-sage-border-strong bg-porcelain px-2 text-right font-mono text-xs font-medium text-ink-primary tabular-nums"
+        />
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={`Delete ${name}`}
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-sage-subtle hover:text-amber-ink"
+        >
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 pl-7">
+        {diners.map((d) => {
+          const color = getDinerColor(d.colorIndex);
+          const checked = claimedBy.includes(d.id);
+          return (
+            <button
+              key={d.id}
+              type="button"
+              aria-pressed={checked}
+              onClick={() => onToggleClaim(d.id)}
+              style={{
+                backgroundColor: checked ? color.pillBg : undefined,
+                color: checked ? color.pillText : undefined,
+                borderColor: checked ? color.activeBorder : undefined,
+              }}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-all ${
+                checked
+                  ? 'shadow-2xs'
+                  : 'border-sage-border bg-sage-subtle/40 text-ink-muted hover:text-ink-primary'
+              }`}
+            >
+              {checked && <Check className="h-3 w-3" aria-hidden="true" />}
+              <span>{d.name}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

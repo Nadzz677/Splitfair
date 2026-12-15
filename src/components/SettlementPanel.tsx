@@ -3,6 +3,7 @@ import {
   ChevronDown,
   Circle,
   Copy,
+  Pencil,
   QrCode,
   ShieldCheck,
   Trash2,
@@ -23,6 +24,7 @@ interface SettlementPanelProps {
   qrUrl: string | null;
   qrError: string | null;
   onSelectDiner: (id: string) => void;
+  onRenameDiner: (id: string, name: string) => void;
   onTogglePaid: (id: string) => void;
   onCopySummary: () => Promise<boolean>;
   onUploadQr: (file: File) => Promise<boolean>;
@@ -36,6 +38,7 @@ export function SettlementPanel({
   qrUrl,
   qrError,
   onSelectDiner,
+  onRenameDiner,
   onTogglePaid,
   onCopySummary,
   onUploadQr,
@@ -43,6 +46,8 @@ export function SettlementPanel({
 }: SettlementPanelProps) {
   const [copied, setCopied] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
+  const [editingDinerId, setEditingDinerId] = useState<string | null>(null);
+  const [draftDinerName, setDraftDinerName] = useState('');
   const qrInputRef = useRef<HTMLInputElement | null>(null);
 
   const allAssigned =
@@ -140,9 +145,48 @@ export function SettlementPanel({
                     style={{ backgroundColor: color.dot }}
                     aria-hidden="true"
                   />
-                  <span className="truncate text-[15px] font-semibold text-ink-primary">
-                    {diner.name}
-                  </span>
+                  {editingDinerId === diner.id ? (
+                    <input
+                      type="text"
+                      autoFocus
+                      value={draftDinerName}
+                      maxLength={40}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => setDraftDinerName(e.target.value)}
+                      onBlur={() => {
+                        onRenameDiner(diner.id, draftDinerName);
+                        setEditingDinerId(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          onRenameDiner(diner.id, draftDinerName);
+                          setEditingDinerId(null);
+                        } else if (e.key === 'Escape') {
+                          setEditingDinerId(null);
+                        }
+                      }}
+                      aria-label={`Edit name for ${diner.name}`}
+                      className="h-7 w-28 rounded-md border border-sage-border-strong bg-porcelain px-2 text-sm font-semibold text-ink-primary"
+                    />
+                  ) : (
+                    <>
+                      <span className="truncate text-[15px] font-semibold text-ink-primary">
+                        {diner.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditingDinerId(diner.id);
+                          setDraftDinerName(diner.name);
+                        }}
+                        aria-label={`Rename ${diner.name}`}
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-sage-subtle hover:text-ink-primary"
+                      >
+                        <Pencil className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </>
+                  )}
                   {sharePct > 0 && (
                     <span className="rounded-md bg-sage-subtle px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-muted tabular-nums">
                       {sharePct}%

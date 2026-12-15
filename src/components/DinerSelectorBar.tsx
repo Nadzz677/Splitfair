@@ -15,6 +15,7 @@ interface DinerSelectorBarProps {
   isEditMode: boolean;
   onSelectDiner: (id: string) => void;
   onAddDiner: (name: string) => void;
+  onRenameDiner: (id: string, name: string) => void;
   onRemoveDiner: (id: string) => void;
 }
 
@@ -27,6 +28,7 @@ export function DinerSelectorBar({
   isEditMode,
   onSelectDiner,
   onAddDiner,
+  onRenameDiner,
   onRemoveDiner,
 }: DinerSelectorBarProps) {
   const [isAdding, setIsAdding] = useState(false);
@@ -83,29 +85,60 @@ export function DinerSelectorBar({
             const isActive = diner.id === activeDinerId;
             return (
               <div key={diner.id} className="inline-flex items-center">
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={isActive}
-                  onClick={() => onSelectDiner(diner.id)}
-                  style={{
-                    backgroundColor: color.pillBg,
-                    color: color.pillText,
-                    borderColor: isActive ? color.activeBorder : 'transparent',
-                  }}
-                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-[0.97] ${
-                    isActive
-                      ? 'shadow-xs ring-2 ring-offset-1 ring-emerald-primary/20'
-                      : 'hover:shadow-xs'
-                  }`}
-                >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: color.dot }}
-                    aria-hidden="true"
-                  />
-                  <span>{diner.name}</span>
-                </button>
+                {isEditMode ? (
+                  <div
+                    style={{
+                      backgroundColor: color.pillBg,
+                      borderColor: color.activeBorder,
+                    }}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 py-1"
+                  >
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: color.dot }}
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="text"
+                      defaultValue={diner.name}
+                      key={`${diner.id}-${diner.name}`}
+                      maxLength={40}
+                      aria-label={`Edit name for ${diner.name}`}
+                      onBlur={(e) => onRenameDiner(diner.id, e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.currentTarget.blur();
+                        }
+                      }}
+                      style={{ color: color.pillText }}
+                      className="w-20 bg-transparent text-xs font-semibold focus:outline-none"
+                    />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={isActive}
+                    onClick={() => onSelectDiner(diner.id)}
+                    style={{
+                      backgroundColor: color.pillBg,
+                      color: color.pillText,
+                      borderColor: isActive ? color.activeBorder : 'transparent',
+                    }}
+                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-[0.97] ${
+                      isActive
+                        ? 'shadow-xs ring-2 ring-offset-1 ring-emerald-primary/20'
+                        : 'hover:shadow-xs'
+                    }`}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: color.dot }}
+                      aria-hidden="true"
+                    />
+                    <span>{diner.name}</span>
+                  </button>
+                )}
                 {isEditMode && diners.length > 1 && (
                   <button
                     type="button"
