@@ -56,6 +56,10 @@ export function formatChatSummary(bill: BillState, summary: BillSummary): string
     lines.push(`Pay to: ${bill.paymentNote.trim()}`);
   }
 
+  if (bill.remarks.trim()) {
+    lines.push(`Remarks: ${bill.remarks.trim()}`);
+  }
+
   if (summary.unassignedItemCount > 0) {
     const noun = summary.unassignedItemCount === 1 ? 'item' : 'items';
     lines.push(

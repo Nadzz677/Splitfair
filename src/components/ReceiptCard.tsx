@@ -25,6 +25,7 @@ interface ReceiptCardProps {
   onUpdateItem: (itemId: string, name: string, amountCents: number) => void;
   onRemoveItem: (itemId: string) => void;
   onSetVenueName: (venueName: string) => void;
+  onSetRemarks: (remarks: string) => void;
   onSetServiceChargeRate: (rate: number) => void;
   onSetSstRate: (rate: number) => void;
   onToggleServiceCharge: () => void;
@@ -59,6 +60,7 @@ export function ReceiptCard({
   onUpdateItem,
   onRemoveItem,
   onSetVenueName,
+  onSetRemarks,
   onSetServiceChargeRate,
   onSetSstRate,
   onToggleServiceCharge,
@@ -751,6 +753,35 @@ export function ReceiptCard({
           <span className={`font-mono text-xl font-bold tracking-tight tabular-nums ${primaryTextClass}`}>
             {formatMinorUnits(summary.grandTotalCents, bill.currency)}
           </span>
+        </div>
+
+        {/* Host Remarks / Table Note */}
+        <div
+          className={`pt-3 ${bill.remarks.trim() ? '' : 'print:hidden'}`}
+        >
+          <label
+            htmlFor="receipt-remarks-input"
+            className={`block font-mono text-[10px] font-semibold tracking-wider uppercase ${mutedTextClass}`}
+          >
+            Host Remarks
+          </label>
+          <textarea
+            id="receipt-remarks-input"
+            rows={2}
+            maxLength={200}
+            value={bill.remarks}
+            onChange={(e) => onSetRemarks(e.target.value)}
+            placeholder="Write a quick note for the table (e.g. parking split, transfer deadline)..."
+            className={`mt-1.5 w-full resize-none rounded-xl border px-3 py-2 text-xs leading-relaxed transition-colors focus:outline-none ${
+              isMidnight
+                ? 'border-[#26332C] bg-[#1B241F] text-[#E6EDE9] placeholder:text-[#7E9087] focus:border-[#3D5247]'
+                : isThermal
+                  ? 'border-[#E5DEC9] bg-[#F5F1E6]/70 text-ink-primary placeholder:text-ink-muted focus:border-[#C7BCAA]'
+                  : isBistro
+                    ? 'border-[#DDD5C7] bg-[#FAF6EE]/80 text-ink-primary placeholder:text-ink-muted focus:border-[#B8A99A]'
+                    : 'border-sage-border bg-sage-subtle/45 text-ink-primary placeholder:text-ink-muted focus:border-emerald-primary/40 focus:bg-porcelain'
+            }`}
+          />
         </div>
       </div>
     </article>

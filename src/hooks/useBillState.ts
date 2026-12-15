@@ -401,6 +401,13 @@ export function useBillState() {
     }));
   }, []);
 
+  const setRemarks = useCallback((remarks: string) => {
+    setBill((prev) => ({
+      ...prev,
+      remarks: remarks.slice(0, 200),
+    }));
+  }, []);
+
   const splitAllEvenly = useCallback(() => {
     if (bill.items.length === 0 || bill.diners.length === 0) return;
     undoSnapshotRef.current = bill;
@@ -573,6 +580,7 @@ export function useBillState() {
     setDiscountValue,
     setPaidByDinerId,
     setPaymentNote,
+    setRemarks,
     splitAllEvenly,
     loadSampleBill,
     toggleSplitTaxProportionally,

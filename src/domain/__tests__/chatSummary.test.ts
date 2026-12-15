@@ -24,11 +24,13 @@ describe('chatSummary', () => {
     bill.discountType = 'fixed';
     bill.discountValue = 1000;
     bill.paymentNote = 'Maybank 1621-8888 • Nad';
+    bill.remarks = 'Service charge waived by manager!';
 
     const summary = calculateBillSummary(bill);
     const text = formatChatSummary(bill, summary);
     expect(text).toContain('Discount: -RM 10.00');
     expect(text).toContain('Pay to: Maybank 1621-8888 • Nad');
+    expect(text).toContain('Remarks: Service charge waived by manager!');
   });
 
   it('includes an unassigned items notice when not all dishes are claimed', () => {

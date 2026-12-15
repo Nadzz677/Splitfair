@@ -64,6 +64,7 @@ describe('calculator', () => {
       discountValue: 0,
       paidByDinerId: null,
       paymentNote: '',
+      remarks: '',
       splitTaxProportionally: true,
       diners: [
         { id: 'a', name: 'A', colorIndex: 0, paid: false },
@@ -109,6 +110,7 @@ describe('calculator', () => {
       discountValue: 0,
       paidByDinerId: null,
       paymentNote: '',
+      remarks: '',
       splitTaxProportionally: false,
       diners: [
         { id: 'a', name: 'A', colorIndex: 0, paid: false },
@@ -157,6 +159,7 @@ describe('calculator', () => {
       discountValue: 0,
       paidByDinerId: null,
       paymentNote: '',
+      remarks: '',
       splitTaxProportionally: true,
       diners: [
         { id: 'a', name: 'A', colorIndex: 0, paid: false },

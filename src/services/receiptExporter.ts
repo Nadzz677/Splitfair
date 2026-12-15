@@ -153,7 +153,13 @@ export async function renderReceiptToPngDataUrl(
     (bill.sstEnabled ? 1 : 0);
   const totalsH = 26 + taxRowsCount * 26 + 52;
   const hasPayNote = bill.paymentNote.trim().length > 0;
-  const settlementH = 38 + bill.diners.length * 24 + (hasPayNote ? 28 : 0) + 26;
+  const hasRemarks = bill.remarks.trim().length > 0;
+  const settlementH =
+    38 +
+    bill.diners.length * 24 +
+    (hasPayNote ? 24 : 0) +
+    (hasRemarks ? 34 : 0) +
+    26;
   const teethH = 12;
 
   const cardH = headerH + itemsH + totalsH + settlementH;
@@ -482,6 +488,19 @@ export async function renderReceiptToPngDataUrl(
     ctx.font = '500 10px "JetBrains Mono", monospace';
     ctx.fillText(
       truncateText(ctx, `Pay to: ${bill.paymentNote.trim()}`, contentW),
+      cardX + innerPadX,
+      cursorY,
+    );
+    cursorY += 18;
+  }
+
+  if (hasRemarks) {
+    cursorY += 4;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = theme.textSecondary;
+    ctx.font = 'italic 500 11px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(
+      truncateText(ctx, `Note: ${bill.remarks.trim()}`, contentW),
       cardX + innerPadX,
       cursorY,
     );

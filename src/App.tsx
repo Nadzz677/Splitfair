@@ -40,6 +40,7 @@ export default function App() {
     setDiscountValue,
     setPaidByDinerId,
     setPaymentNote,
+    setRemarks,
     splitAllEvenly,
     loadSampleBill,
     toggleSplitTaxProportionally,
@@ -103,6 +104,7 @@ export default function App() {
             onUpdateItem={updateItem}
             onRemoveItem={removeItem}
             onSetVenueName={setVenueName}
+            onSetRemarks={setRemarks}
             onSetServiceChargeRate={setServiceChargeRate}
             onSetSstRate={setSstRate}
             onToggleServiceCharge={toggleServiceCharge}

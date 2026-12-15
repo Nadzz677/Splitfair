@@ -21,6 +21,7 @@ export function createSampleBill(now: number = Date.now()): BillState {
     discountValue: 0,
     paidByDinerId: 'd-nad',
     paymentNote: '',
+    remarks: '',
     splitTaxProportionally: true,
     diners: [
       { id: 'd-nad', name: 'Nad', colorIndex: 0, paid: true },
@@ -82,6 +83,7 @@ export function createBlankBill(
     discountValue: 0,
     paidByDinerId: 'd-host',
     paymentNote: '',
+    remarks: '',
     splitTaxProportionally: true,
     diners: [
       { id: 'd-host', name: 'Me', colorIndex: 0, paid: true },

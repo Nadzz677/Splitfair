@@ -51,6 +51,7 @@ interface CompactBill {
   dv?: number;
   pb?: string | null;
   pn?: string;
+  rm?: string;
   sp: boolean;
   d: CompactDiner[];
   it: CompactItem[];
@@ -217,6 +218,7 @@ export function validateAndSanitizeBill(raw: unknown): BillState | null {
       : null;
 
   const paymentNote = sanitizePlainText(obj.pn ?? obj.paymentNote, 120, '');
+  const remarks = sanitizePlainText(obj.rm ?? obj.remarks, 200, '');
 
   return {
     version: 1,
@@ -234,6 +236,7 @@ export function validateAndSanitizeBill(raw: unknown): BillState | null {
     discountValue,
     paidByDinerId,
     paymentNote,
+    remarks,
     splitTaxProportionally: Boolean(obj.sp ?? obj.splitTaxProportionally ?? true),
     diners,
     items,
@@ -261,6 +264,7 @@ export function encodeBillToHash(bill: BillState): string {
       : {}),
     ...(bill.paidByDinerId ? { pb: bill.paidByDinerId } : {}),
     ...(bill.paymentNote ? { pn: bill.paymentNote } : {}),
+    ...(bill.remarks ? { rm: bill.remarks } : {}),
     sp: bill.splitTaxProportionally,
     d: bill.diners.map((d) => ({
       id: d.id,

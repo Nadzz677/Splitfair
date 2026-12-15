@@ -128,6 +128,7 @@ describe('urlCodec', () => {
     sample.discountValue = 1500;
     sample.paidByDinerId = 'd-daniel';
     sample.paymentNote = 'Maybank 1621-0000 • Daniel';
+    sample.remarks = 'Please transfer by Friday, thanks!';
 
     const hash = encodeBillToHash(sample);
     const decoded = decodeBillFromHash(hash);
@@ -137,5 +138,6 @@ describe('urlCodec', () => {
     expect(decoded.bill?.discountValue).toBe(1500);
     expect(decoded.bill?.paidByDinerId).toBe('d-daniel');
     expect(decoded.bill?.paymentNote).toBe('Maybank 1621-0000 • Daniel');
+    expect(decoded.bill?.remarks).toBe('Please transfer by Friday, thanks!');
   });
 });

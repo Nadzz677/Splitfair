@@ -178,6 +178,7 @@ export interface BillState {
   discountValue: number;
   paidByDinerId: string | null;
   paymentNote: string;
+  remarks: string;
   splitTaxProportionally: boolean;
   diners: Diner[];
   items: LineItem[];
