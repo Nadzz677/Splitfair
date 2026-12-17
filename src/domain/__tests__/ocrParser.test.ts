@@ -67,4 +67,21 @@ describe('ocrParser', () => {
     expect(items[0].name.length).toBeLessThanOrEqual(80);
     expect(items[0].amountCents).toBe(1550);
   });
+
+  it('parses Unicode dish names (Japanese/Chinese) and stays fast on adversarial long lines', () => {
+    const unicodeReceipt = `
+      豚骨ラーメン       ¥1,200
+      海南鸡饭           18.00
+    `;
+    const jpItems = parseReceiptText(unicodeReceipt, 'JPY');
+    expect(jpItems.some((i) => i.name === '豚骨ラーメン' && i.amountCents === 1200)).toBe(true);
+
+    const cnItems = parseReceiptText(unicodeReceipt, 'MYR');
+    expect(cnItems.some((i) => i.name === '海南鸡饭' && i.amountCents === 1800)).toBe(true);
+
+    const start = performance.now();
+    const adversarial = `${'.'.repeat(50_000)}a 10.00`;
+    parseReceiptText(adversarial, 'MYR');
+    expect(performance.now() - start).toBeLessThan(100);
+  });
 });

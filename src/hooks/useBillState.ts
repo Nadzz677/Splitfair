@@ -19,8 +19,10 @@ import {
   clearHostQr,
   getRemainingHours,
   loadHostQr,
+  loadRecentBills,
   loadStoredBill,
   saveHostQr,
+  saveRecentBill,
   saveStoredBill,
   validateImageFile,
 } from '../storage/indexedDb';
@@ -38,6 +40,7 @@ function createId(prefix: string): string {
 
 export function useBillState() {
   const [bill, setBill] = useState<BillState>(() => createSampleBill());
+  const [recentBills, setRecentBills] = useState<BillState[]>([]);
   const [activeDinerId, setActiveDinerId] = useState<string>('d-nad');
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
@@ -81,8 +84,12 @@ export function useBillState() {
     let cancelled = false;
 
     async function hydrate() {
-      const stored = await loadStoredBill();
+      const [stored, recent] = await Promise.all([
+        loadStoredBill(),
+        loadRecentBills(),
+      ]);
       if (cancelled) return;
+      setRecentBills(recent);
 
       // Only load Host QR after confirming the stored bill has not expired
       if (!stored?.expired) {
@@ -162,6 +169,7 @@ export function useBillState() {
   useEffect(() => {
     if (!isHydrated) return;
     void saveStoredBill(bill);
+    void saveRecentBill(bill).then((updated) => setRecentBills(updated));
   }, [bill, isHydrated]);
 
   const summary = useMemo(() => calculateBillSummary(bill), [bill]);
@@ -187,16 +195,49 @@ export function useBillState() {
         items: prev.items.map((item) => {
           if (item.id !== itemId) return item;
           const exists = item.claimedBy.includes(targetDinerId);
+          if (exists) {
+            const nextWeights = item.claimWeights
+              ? { ...item.claimWeights }
+              : undefined;
+            if (nextWeights) delete nextWeights[targetDinerId];
+            return {
+              ...item,
+              claimedBy: item.claimedBy.filter((id) => id !== targetDinerId),
+              claimWeights: nextWeights,
+            };
+          }
           return {
             ...item,
-            claimedBy: exists
-              ? item.claimedBy.filter((id) => id !== targetDinerId)
-              : [...item.claimedBy, targetDinerId],
+            claimedBy: [...item.claimedBy, targetDinerId],
           };
         }),
       }));
     },
     [effectiveActiveDinerId],
+  );
+
+  const setItemClaimWeight = useCallback(
+    (itemId: string, dinerId: string, weight: number) => {
+      const clamped = Math.min(20, Math.max(1, Math.round(weight)));
+      setBill((prev) => ({
+        ...prev,
+        items: prev.items.map((item) => {
+          if (item.id !== itemId) return item;
+          const claimedBy = item.claimedBy.includes(dinerId)
+            ? item.claimedBy
+            : [...item.claimedBy, dinerId];
+          return {
+            ...item,
+            claimedBy,
+            claimWeights: {
+              ...(item.claimWeights ?? {}),
+              [dinerId]: clamped,
+            },
+          };
+        }),
+      }));
+    },
+    [],
   );
 
   const addItem = useCallback((name: string, amountCents: number) => {
@@ -294,10 +335,17 @@ export function useBillState() {
             ? (remaining[0]?.id ?? null)
             : prev.paidByDinerId,
         diners: remaining,
-        items: prev.items.map((item) => ({
-          ...item,
-          claimedBy: item.claimedBy.filter((id) => id !== dinerId),
-        })),
+        items: prev.items.map((item) => {
+          const nextWeights = item.claimWeights
+            ? { ...item.claimWeights }
+            : undefined;
+          if (nextWeights) delete nextWeights[dinerId];
+          return {
+            ...item,
+            claimedBy: item.claimedBy.filter((id) => id !== dinerId),
+            claimWeights: nextWeights,
+          };
+        }),
       };
     });
   }, []);
@@ -467,9 +515,26 @@ export function useBillState() {
     dismissToast();
   }, [dismissToast]);
 
-  const shareTableLink = useCallback(async () => {
+  const switchRecentBill = useCallback(
+    (target: BillState) => {
+      undoSnapshotRef.current = bill;
+      setBill(target);
+      setActiveDinerId(target.diners[0]?.id ?? '');
+      showToast(`Switched to ${target.venueName} (Table #${target.roomCode}).`, {
+        tone: 'default',
+        canUndo: true,
+      });
+    },
+    [bill, showToast],
+  );
+
+  const getShareUrl = useCallback(() => {
     const hash = encodeBillToHash(bill);
-    const url = `${window.location.origin}${window.location.pathname}${hash}`;
+    return `${window.location.origin}${window.location.pathname}${hash}`;
+  }, [bill]);
+
+  const shareTableLink = useCallback(async () => {
+    const url = getShareUrl();
     try {
       await navigator.clipboard.writeText(url);
       showToast('Table link copied — share it in chat!', { tone: 'success' });
@@ -480,7 +545,7 @@ export function useBillState() {
       });
       return false;
     }
-  }, [bill, showToast]);
+  }, [getShareUrl, showToast]);
 
   const copyChatSummary = useCallback(async () => {
     const text = formatChatSummary(bill, summary);
@@ -553,6 +618,7 @@ export function useBillState() {
 
   return {
     bill,
+    recentBills,
     summary,
     activeDinerId: effectiveActiveDinerId,
     setActiveDinerId,
@@ -562,6 +628,7 @@ export function useBillState() {
     toast,
     dismissToast,
     toggleItemClaim,
+    setItemClaimWeight,
     addItem,
     updateItem,
     removeItem,
@@ -583,10 +650,12 @@ export function useBillState() {
     setRemarks,
     splitAllEvenly,
     loadSampleBill,
+    switchRecentBill,
     toggleSplitTaxProportionally,
     setVenueName,
     resetToBlankBill,
     restoreUndoBill,
+    getShareUrl,
     shareTableLink,
     copyChatSummary,
     uploadQrImage,

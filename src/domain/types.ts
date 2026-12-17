@@ -122,6 +122,7 @@ export interface LineItem {
   name: string;
   amountCents: number;
   claimedBy: string[];
+  claimWeights?: Record<string, number>;
 }
 
 export type ReceiptTheme = 'classic' | 'thermal' | 'bistro' | 'midnight';

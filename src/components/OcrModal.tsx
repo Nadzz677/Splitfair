@@ -30,6 +30,7 @@ export function OcrModal({
   const [statusText, setStatusText] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [rows, setRows] = useState<EditableOcrRow[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const scanSessionRef = useRef(0);
 
@@ -170,13 +171,29 @@ export function OcrModal({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-sage-border-strong bg-sage-subtle/50 px-6 py-10 text-center transition-colors hover:border-emerald-primary/50 hover:bg-sage-subtle"
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                void handleFile(e.dataTransfer.files?.[0]);
+              }}
+              className={`flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors ${
+                isDragging
+                  ? 'border-emerald-primary bg-emerald-soft/60'
+                  : 'border-sage-border-strong bg-sage-subtle/50 hover:border-emerald-primary/50 hover:bg-sage-subtle'
+              }`}
             >
               <div className="flex h-11 w-11 items-center justify-center rounded-full bg-porcelain text-emerald-primary shadow-xs">
                 <Camera className="h-5 w-5" aria-hidden="true" />
               </div>
               <p className="mt-3 text-sm font-semibold text-ink-primary">
-                Upload or capture a receipt photo
+                {isDragging
+                  ? 'Drop receipt photo to scan'
+                  : 'Drag & drop, upload, or capture a receipt photo'}
               </p>
               <p className="mt-1 text-xs text-ink-muted">
                 PNG, JPEG, or WebP up to 10 MB

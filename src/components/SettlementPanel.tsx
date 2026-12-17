@@ -52,6 +52,7 @@ export function SettlementPanel({
 }: SettlementPanelProps) {
   const [copied, setCopied] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
+  const [isDraggingQr, setIsDraggingQr] = useState(false);
   const [editingDinerId, setEditingDinerId] = useState<string | null>(null);
   const [draftDinerName, setDraftDinerName] = useState('');
   const qrInputRef = useRef<HTMLInputElement | null>(null);
@@ -215,9 +216,9 @@ export function SettlementPanel({
                         }}
                         aria-label={`Rename ${diner.name}`}
                         title={`Rename ${diner.name}`}
-                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-sage-subtle hover:text-ink-primary"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-sage-subtle hover:text-ink-primary"
                       >
-                        <Pencil className="h-3 w-3" aria-hidden="true" />
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                       {bill.diners.length > 1 && (
                         <button
@@ -228,9 +229,9 @@ export function SettlementPanel({
                           }}
                           aria-label={`Remove ${diner.name}`}
                           title={`Remove ${diner.name}`}
-                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-sage-subtle hover:text-amber-ink"
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-sage-subtle hover:text-amber-ink"
                         >
-                          <Trash2 className="h-3 w-3" aria-hidden="true" />
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                       )}
                     </>
@@ -411,11 +412,28 @@ export function SettlementPanel({
               <button
                 type="button"
                 onClick={() => qrInputRef.current?.click()}
-                className="flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-sage-border-strong bg-sage-subtle/40 px-4 py-7 text-center transition-colors hover:border-emerald-primary/50 hover:bg-sage-subtle"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDraggingQr(true);
+                }}
+                onDragLeave={() => setIsDraggingQr(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDraggingQr(false);
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) void onUploadQr(file);
+                }}
+                className={`flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors ${
+                  isDraggingQr
+                    ? 'border-emerald-primary bg-emerald-soft/60'
+                    : 'border-sage-border-strong bg-sage-subtle/40 hover:border-emerald-primary/50 hover:bg-sage-subtle'
+                }`}
               >
                 <Upload className="h-5 w-5 text-emerald-primary" aria-hidden="true" />
                 <p className="mt-2 text-xs font-semibold text-ink-primary">
-                  Upload your DuitNow or Bank QR image
+                  {isDraggingQr
+                    ? 'Drop your QR image here'
+                    : 'Drag & drop or upload your DuitNow / Bank QR'}
                 </p>
                 <p className="mt-0.5 text-[11px] text-ink-muted">
                   PNG, JPEG, or WebP up to 2 MB

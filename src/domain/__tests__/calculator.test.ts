@@ -257,4 +257,25 @@ describe('calculator', () => {
     const jpyBill = rescaleBillCurrency(bill, 'JPY');
     expect(jpyBill.discountValue).toBe(20);
   });
+
+  it('splits dish amounts by per-diner claimWeights (multi-portion claims) with exact cents', () => {
+    const bill = createSampleBill(1_700_000_000_000);
+    bill.items = [
+      {
+        id: 'i-latte',
+        name: '3x Iced Latte',
+        amountCents: 4800,
+        claimedBy: ['d-nad', 'd-daniel'],
+        claimWeights: { 'd-nad': 2, 'd-daniel': 1 },
+      },
+    ];
+    bill.serviceChargeEnabled = false;
+    bill.sstEnabled = false;
+
+    const summary = calculateBillSummary(bill);
+    expect(summary.settlements['d-nad'].baseCents).toBe(3200);
+    expect(summary.settlements['d-daniel'].baseCents).toBe(1600);
+    expect(summary.settlements['d-syahmi'].baseCents).toBe(0);
+    expect(summary.grandTotalCents).toBe(4800);
+  });
 });

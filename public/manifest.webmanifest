@@ -1,0 +1,17 @@
+{
+  "name": "SplitFair — Privacy-First Bill Splitting",
+  "short_name": "SplitFair",
+  "description": "Zero-friction, privacy-first bill splitting with local receipt OCR, exact-cent math, and one-link table sharing.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F3F5F2",
+  "theme_color": "#166C46",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -9,7 +9,9 @@ const DB_VERSION = 1;
 const STORE_BILLS = 'bills';
 const STORE_ASSETS = 'assets';
 const BILL_KEY = 'current';
+const RECENT_BILLS_KEY = 'recent_bills';
 const QR_KEY = 'host_qr';
+const MAX_RECENT_BILLS = 5;
 
 const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
@@ -190,6 +192,71 @@ export async function saveStoredBill(bill: BillState): Promise<void> {
     } catch {
       db.close();
       resolve();
+    }
+  });
+}
+
+export async function loadRecentBills(
+  now: number = Date.now(),
+): Promise<BillState[]> {
+  const db = await openDb();
+  if (!db) return [];
+
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_BILLS, 'readonly');
+      const req = tx.objectStore(STORE_BILLS).get(RECENT_BILLS_KEY);
+      req.onsuccess = () => {
+        const list = Array.isArray(req.result) ? req.result : [];
+        db.close();
+        const valid: BillState[] = [];
+        for (const entry of list) {
+          const sanitized = validateAndSanitizeBill(entry);
+          if (sanitized && !isBillExpired(sanitized.createdAt, now)) {
+            valid.push(sanitized);
+          }
+        }
+        resolve(valid.slice(0, MAX_RECENT_BILLS));
+      };
+      req.onerror = () => {
+        db.close();
+        resolve([]);
+      };
+    } catch {
+      db.close();
+      resolve([]);
+    }
+  });
+}
+
+export async function saveRecentBill(
+  bill: BillState,
+  now: number = Date.now(),
+): Promise<BillState[]> {
+  const existing = await loadRecentBills(now);
+  const filtered = existing.filter(
+    (b) => !(b.roomCode === bill.roomCode && b.createdAt === bill.createdAt),
+  );
+  const next = [bill, ...filtered].slice(0, MAX_RECENT_BILLS);
+
+  const db = await openDb();
+  if (!db) return next;
+
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_BILLS, 'readwrite');
+      tx.objectStore(STORE_BILLS).put(next, RECENT_BILLS_KEY);
+      tx.oncomplete = () => {
+        db.close();
+        resolve(next);
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve(next);
+      };
+    } catch {
+      db.close();
+      resolve(next);
     }
   });
 }

@@ -6,6 +6,7 @@ import { OcrModal } from './components/OcrModal';
 import { ReceiptCard } from './components/ReceiptCard';
 import { ReceiptPreviewModal } from './components/ReceiptPreviewModal';
 import { SettlementPanel } from './components/SettlementPanel';
+import { ShareTableModal } from './components/ShareTableModal';
 import { ToastBar } from './components/ToastBar';
 import { TopUtilityBar } from './components/TopUtilityBar';
 import { useBillState } from './hooks/useBillState';
@@ -13,6 +14,7 @@ import { useBillState } from './hooks/useBillState';
 export default function App() {
   const {
     bill,
+    recentBills,
     summary,
     activeDinerId,
     setActiveDinerId,
@@ -22,6 +24,7 @@ export default function App() {
     toast,
     dismissToast,
     toggleItemClaim,
+    setItemClaimWeight,
     addItem,
     updateItem,
     removeItem,
@@ -43,10 +46,12 @@ export default function App() {
     setRemarks,
     splitAllEvenly,
     loadSampleBill,
+    switchRecentBill,
     toggleSplitTaxProportionally,
     setVenueName,
     resetToBlankBill,
     restoreUndoBill,
+    getShareUrl,
     shareTableLink,
     copyChatSummary,
     uploadQrImage,
@@ -57,18 +62,26 @@ export default function App() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [isOcrOpen, setIsOcrOpen] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
 
   return (
     <div className="sage-studio-bg min-h-screen pb-24 text-ink-primary lg:pb-16">
       <div className="print:hidden">
         <TopUtilityBar
+          currentRoomCode={bill.roomCode}
+          currentCreatedAt={bill.createdAt}
+          recentBills={recentBills}
           currency={bill.currency}
           onCurrencyChange={setCurrency}
           onBlankBill={() => {
             setIsEditMode(false);
             resetToBlankBill();
           }}
-          onShareTable={shareTableLink}
+          onSelectRecentBill={(target) => {
+            setIsEditMode(false);
+            switchRecentBill(target);
+          }}
+          onOpenShareModal={() => setIsShareOpen(true)}
         />
       </div>
 
@@ -100,6 +113,7 @@ export default function App() {
             onOpenOcr={() => setIsOcrOpen(true)}
             onOpenExport={() => setIsPreviewOpen(true)}
             onToggleItemClaim={toggleItemClaim}
+            onSetItemClaimWeight={setItemClaimWeight}
             onAddItem={addItem}
             onUpdateItem={updateItem}
             onRemoveItem={removeItem}
@@ -163,6 +177,14 @@ export default function App() {
         bill={bill}
         summary={summary}
         onClose={() => setIsPreviewOpen(false)}
+      />
+
+      <ShareTableModal
+        isOpen={isShareOpen}
+        bill={bill}
+        shareUrl={isShareOpen ? getShareUrl() : ''}
+        onClose={() => setIsShareOpen(false)}
+        onCopyLink={shareTableLink}
       />
 
       <ToastBar

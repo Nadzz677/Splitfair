@@ -103,13 +103,20 @@
 }
 
 /* Perforated receipt tear divider with side cutouts */
-.receipt-notch-divider {
+.receipt-notch-divider,
+.receipt-notch-divider-midnight {
   position: relative;
   border-top: 1px dashed var(--color-sage-border-strong);
 }
 
+.receipt-notch-divider-midnight {
+  border-top-color: #2E3D35;
+}
+
 .receipt-notch-divider::before,
-.receipt-notch-divider::after {
+.receipt-notch-divider::after,
+.receipt-notch-divider-midnight::before,
+.receipt-notch-divider-midnight::after {
   content: "";
   position: absolute;
   top: -8px;
@@ -120,20 +127,29 @@
   border: 1px solid var(--color-sage-border);
 }
 
-.receipt-notch-divider::before {
+.receipt-notch-divider-midnight::before,
+.receipt-notch-divider-midnight::after {
+  border-color: #26332C;
+}
+
+.receipt-notch-divider::before,
+.receipt-notch-divider-midnight::before {
   left: -29px;
 }
 
-.receipt-notch-divider::after {
+.receipt-notch-divider::after,
+.receipt-notch-divider-midnight::after {
   right: -29px;
 }
 
 @media (min-width: 640px) {
-  .receipt-notch-divider::before {
+  .receipt-notch-divider::before,
+  .receipt-notch-divider-midnight::before {
     left: -37px;
   }
 
-  .receipt-notch-divider::after {
+  .receipt-notch-divider::after,
+  .receipt-notch-divider-midnight::after {
     right: -37px;
   }
 }

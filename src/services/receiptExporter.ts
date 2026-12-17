@@ -232,6 +232,26 @@ export async function renderReceiptToPngDataUrl(
   ctx.font = '600 10px "JetBrains Mono", monospace';
   ctx.fillText(`SPLITFAIR • TABLE #${bill.roomCode}`, cardX + cardW / 2, cursorY);
 
+  // Subtle emerald ALL SETTLED ink stamp when everyone has paid
+  const allSettled =
+    bill.diners.length > 0 &&
+    summary.assignedItemCount > 0 &&
+    bill.diners.every((d) => d.paid || d.id === bill.paidByDinerId);
+  if (allSettled) {
+    ctx.save();
+    ctx.translate(cardX + cardW - 64, cardTop + 42);
+    ctx.rotate(0.14);
+    ctx.strokeStyle = bill.receiptTheme === 'midnight' ? '#4ADE80' : '#166C46';
+    ctx.lineWidth = 1.5;
+    drawRoundedRect(ctx, -44, -12, 88, 24, 6);
+    ctx.stroke();
+    ctx.fillStyle = bill.receiptTheme === 'midnight' ? '#4ADE80' : '#166C46';
+    ctx.font = '700 10px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('ALL SETTLED', 0, 3.5);
+    ctx.restore();
+  }
+
   // Venue Title
   cursorY += 34;
   ctx.fillStyle = theme.textPrimary;
@@ -350,7 +370,9 @@ export async function renderReceiptToPngDataUrl(
       ctx.font = '600 10px "Plus Jakarta Sans", sans-serif';
       for (const d of claimants) {
         const c = getDinerColor(d.colorIndex);
-        const labelW = ctx.measureText(d.name).width;
+        const weight = item.claimWeights?.[d.id] ?? 1;
+        const label = weight > 1 ? `${d.name} ×${weight}` : d.name;
+        const labelW = ctx.measureText(label).width;
         const pW = labelW + 20;
         if (pillX + pW > rightX) break;
 
@@ -365,7 +387,7 @@ export async function renderReceiptToPngDataUrl(
 
         ctx.textAlign = 'left';
         ctx.fillStyle = c.pillText;
-        ctx.fillText(d.name, pillX + 14, pillY + 12.5);
+        ctx.fillText(label, pillX + 14, pillY + 12.5);
         pillX += pW + 6;
       }
 

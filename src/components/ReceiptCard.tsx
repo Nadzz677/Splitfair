@@ -1,5 +1,5 @@
 import { Camera, Check, Download, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { formatMinorUnits, parsePriceToMinorUnits } from '../domain/calculator';
 import {
   CURRENCIES,
@@ -21,6 +21,7 @@ interface ReceiptCardProps {
   onOpenOcr: () => void;
   onOpenExport: () => void;
   onToggleItemClaim: (itemId: string, dinerIdOverride?: string) => void;
+  onSetItemClaimWeight: (itemId: string, dinerId: string, weight: number) => void;
   onAddItem: (name: string, amountCents: number) => void;
   onUpdateItem: (itemId: string, name: string, amountCents: number) => void;
   onRemoveItem: (itemId: string) => void;
@@ -56,6 +57,7 @@ export function ReceiptCard({
   onOpenOcr,
   onOpenExport,
   onToggleItemClaim,
+  onSetItemClaimWeight,
   onAddItem,
   onUpdateItem,
   onRemoveItem,
@@ -88,6 +90,9 @@ export function ReceiptCard({
         ? 'receipt-paper-bistro receipt-serrated-bistro rounded-t-2xl border border-b-0 border-[#DDD5C7] text-ink-primary'
         : 'receipt-paper receipt-serrated rounded-t-2xl border border-b-0 border-sage-border text-ink-primary';
 
+  const notchDividerClass = isMidnight
+    ? 'receipt-notch-divider-midnight'
+    : 'receipt-notch-divider';
   const primaryTextClass = isMidnight ? 'text-[#F3F5F2]' : 'text-ink-primary';
   const secondaryTextClass = isMidnight ? 'text-[#C2CFC8]' : 'text-ink-secondary';
   const mutedTextClass = isMidnight ? 'text-[#95A69D]' : 'text-ink-muted';
@@ -105,6 +110,11 @@ export function ReceiptCard({
 
   const activeDiner = dinerMap.get(activeDinerId);
   const currencyMeta = CURRENCIES[bill.currency];
+
+  const allSettled =
+    bill.diners.length > 0 &&
+    summary.assignedItemCount > 0 &&
+    bill.diners.every((d) => d.paid || d.id === bill.paidByDinerId);
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,6 +134,11 @@ export function ReceiptCard({
     setNewPrice('');
   };
 
+  const discountDisplayValue =
+    bill.discountType === 'percent' || currencyMeta.decimals === 0
+      ? bill.discountValue
+      : Number((bill.discountValue / 100).toFixed(2));
+
   return (
     <article
       aria-label="Digital receipt"
@@ -131,36 +146,21 @@ export function ReceiptCard({
     >
       {/* Top Receipt Actions & Shareable Style Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 print:hidden">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenOcr}
-            className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs active:translate-y-0 active:scale-[0.98] ${
-              isMidnight
-                ? 'border-[#2D3D35] bg-[#1C2520] text-[#E6EDE9] hover:border-[#3D5247] hover:bg-[#232F28]'
-                : 'border-sage-border bg-sage-subtle/75 text-ink-secondary hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary'
-            }`}
-          >
-            <Camera
-              className={`h-3.5 w-3.5 ${isMidnight ? 'text-[#4ADE80]' : 'text-emerald-primary'}`}
-              aria-hidden="true"
-            />
-            <span>Scan Receipt</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenExport}
-            className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs active:translate-y-0 active:scale-[0.98] ${
-              isMidnight
-                ? 'border-[#2D3D35] bg-[#1C2520] text-[#E6EDE9] hover:border-[#3D5247] hover:bg-[#232F28]'
-                : 'border-sage-border bg-porcelain text-ink-secondary hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary'
-            }`}
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Preview / Print</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onOpenOcr}
+          className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs active:translate-y-0 active:scale-[0.98] ${
+            isMidnight
+              ? 'border-[#2D3D35] bg-[#1C2520] text-[#E6EDE9] hover:border-[#3D5247] hover:bg-[#232F28]'
+              : 'border-sage-border bg-sage-subtle/75 text-ink-secondary hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary'
+          }`}
+        >
+          <Camera
+            className={`h-3.5 w-3.5 ${isMidnight ? 'text-[#4ADE80]' : 'text-emerald-primary'}`}
+            aria-hidden="true"
+          />
+          <span>Scan Receipt</span>
+        </button>
 
         <div className="flex items-center gap-2">
           <div
@@ -221,8 +221,22 @@ export function ReceiptCard({
         </div>
       </div>
 
-      {/* Venue Header */}
-      <div className="mt-5 pb-5 text-center">
+      {/* Venue Header + Optional ALL SETTLED Ink Stamp */}
+      <div className="relative mt-5 pb-5 text-center">
+        {allSettled && !isEditMode && (
+          <div
+            aria-label="All diners settled"
+            className={`pointer-events-none mb-2 inline-flex rotate-[-2deg] items-center gap-1 rounded-md border-2 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] uppercase sm:absolute sm:top-0 sm:right-0 sm:mb-0 sm:rotate-[5deg] ${
+              isMidnight
+                ? 'border-[#4ADE80]/80 bg-[#4ADE80]/10 text-[#4ADE80]'
+                : 'border-emerald-primary/80 bg-emerald-soft/70 text-emerald-ink'
+            }`}
+          >
+            <Check className="h-3 w-3" aria-hidden="true" />
+            <span>All Settled</span>
+          </div>
+        )}
+
         {isEditMode ? (
           <div className="mx-auto max-w-sm">
             <label htmlFor="venue-name-input" className="sr-only">
@@ -264,16 +278,16 @@ export function ReceiptCard({
 
       {/* Line Items */}
       <div
-        className={`receipt-notch-divider pt-2 divide-y ${dividerClass}`}
+        className={`${notchDividerClass} divide-y pt-2 ${dividerClass}`}
         role="list"
         aria-label="Receipt items"
       >
         {bill.items.length === 0 ? (
           <div className="py-10 text-center">
-            <p className="text-sm font-medium text-ink-secondary">
+            <p className={`text-sm font-medium ${secondaryTextClass}`}>
               No dishes on this receipt yet
             </p>
-            <p className="mt-1 text-xs text-ink-muted">
+            <p className={`mt-1 text-xs ${mutedTextClass}`}>
               Add items below or tap <span className="font-semibold">Scan Receipt</span> to read a paper bill locally.
             </p>
           </div>
@@ -284,10 +298,17 @@ export function ReceiptCard({
               .filter((d): d is Diner => Boolean(d));
             const isClaimedByActive = item.claimedBy.includes(activeDinerId);
             const splitCount = claimants.length;
-            const perPersonFloor =
-              splitCount > 0 ? Math.floor(item.amountCents / splitCount) : 0;
+            const totalShares = claimants.reduce(
+              (acc, d) => acc + Math.max(1, item.claimWeights?.[d.id] ?? 1),
+              0,
+            );
+            const hasWeightedShares = claimants.some(
+              (d) => (item.claimWeights?.[d.id] ?? 1) > 1,
+            );
+            const perShareFloor =
+              totalShares > 0 ? Math.floor(item.amountCents / totalShares) : 0;
             const hasRemainder =
-              splitCount > 0 && item.amountCents % splitCount !== 0;
+              totalShares > 0 && item.amountCents % totalShares !== 0;
 
             if (isEditMode) {
               return (
@@ -299,7 +320,12 @@ export function ReceiptCard({
                   currency={bill.currency}
                   diners={bill.diners}
                   claimedBy={item.claimedBy}
+                  claimWeights={item.claimWeights}
+                  isMidnight={isMidnight}
                   onToggleClaim={(dinerId) => onToggleItemClaim(item.id, dinerId)}
+                  onSetWeight={(dinerId, weight) =>
+                    onSetItemClaimWeight(item.id, dinerId, weight)
+                  }
                   onSave={(nextName, nextCents) =>
                     onUpdateItem(item.id, nextName, nextCents)
                   }
@@ -344,8 +370,10 @@ export function ReceiptCard({
                       claimants.map((d) => (
                         <span
                           key={d.id}
-                          className="flex-1"
-                          style={{ backgroundColor: getDinerColor(d.colorIndex).bar }}
+                          style={{
+                            flexGrow: Math.max(1, item.claimWeights?.[d.id] ?? 1),
+                            backgroundColor: getDinerColor(d.colorIndex).bar,
+                          }}
                         />
                       ))}
                   </div>
@@ -366,22 +394,29 @@ export function ReceiptCard({
                       </span>
                     </div>
 
-                    {splitCount > 1 && (
+                    {(splitCount > 1 || hasWeightedShares) && (
                       <p className={`mt-0.5 pl-6 font-mono text-[11px] tabular-nums ${mutedTextClass}`}>
-                        Split {splitCount} ways •{' '}
-                        {hasRemainder ? '~' : ''}
-                        {formatMinorUnits(perPersonFloor, bill.currency)} each
+                        {hasWeightedShares
+                          ? `Split ${totalShares} portions • ${hasRemainder ? '~' : ''}${formatMinorUnits(perShareFloor, bill.currency)}/portion`
+                          : `Split ${splitCount} ways • ${hasRemainder ? '~' : ''}${formatMinorUnits(perShareFloor, bill.currency)} each`}
                       </p>
                     )}
 
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-6">
                       {claimants.length === 0 ? (
-                        <span className="inline-flex items-center rounded-md border border-dashed border-sage-border-strong px-2 py-0.5 text-[11px] font-medium text-ink-muted transition-colors group-hover:border-emerald-primary/50 group-hover:text-ink-secondary">
+                        <span
+                          className={`inline-flex items-center rounded-md border border-dashed px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                            isMidnight
+                              ? 'border-[#32443A] text-[#95A69D] group-hover:border-[#4ADE80]/50 group-hover:text-[#E6EDE9]'
+                              : 'border-sage-border-strong text-ink-muted group-hover:border-emerald-primary/50 group-hover:text-ink-secondary'
+                          }`}
+                        >
                           Tap to claim for {activeDiner?.name ?? 'person'}
                         </span>
                       ) : (
                         claimants.map((d) => {
                           const color = getDinerColor(d.colorIndex);
+                          const weight = item.claimWeights?.[d.id] ?? 1;
                           return (
                             <span
                               key={d.id}
@@ -397,6 +432,11 @@ export function ReceiptCard({
                                 aria-hidden="true"
                               />
                               {d.name}
+                              {weight > 1 && (
+                                <span className="font-mono text-[10px] opacity-85">
+                                  ×{weight}
+                                </span>
+                              )}
                             </span>
                           );
                         })
@@ -413,7 +453,7 @@ export function ReceiptCard({
       {/* Inline Add New Line Item */}
       <form
         onSubmit={handleAddSubmit}
-        className={`mt-4 rounded-xl border p-2 ${
+        className={`mt-4 rounded-xl border p-2 print:hidden ${
           isMidnight
             ? 'border-[#26332C] bg-[#1B241F]'
             : 'border-sage-border bg-sage-subtle/40'
@@ -474,14 +514,19 @@ export function ReceiptCard({
           </button>
         </div>
         {addError && (
-          <p className="mt-1.5 px-1 text-[11px] font-medium text-amber-ink" role="alert">
+          <p
+            className={`mt-1.5 px-1 text-[11px] font-medium ${
+              isMidnight ? 'text-amber-300' : 'text-amber-ink'
+            }`}
+            role="alert"
+          >
             {addError}
           </p>
         )}
       </form>
 
       {/* Receipt Totals & Tax Controls */}
-      <div className="receipt-notch-divider mt-6 space-y-3 pt-5 text-sm">
+      <div className={`${notchDividerClass} mt-6 space-y-3 pt-5 text-sm`}>
         <div className={`flex items-center justify-between ${secondaryTextClass}`}>
           <span>Subtotal</span>
           <span className={`font-mono font-medium tabular-nums ${primaryTextClass}`}>
@@ -498,7 +543,7 @@ export function ReceiptCard({
               aria-checked={bill.discountEnabled}
               aria-label="Enable Discount or Voucher"
               onClick={onToggleDiscount}
-              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ${
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 print:hidden ${
                 bill.discountEnabled
                   ? 'bg-emerald-primary'
                   : isMidnight
@@ -519,7 +564,7 @@ export function ReceiptCard({
               Discount
             </label>
             <div
-              className={`inline-flex items-center overflow-hidden rounded-md border text-[11px] font-mono transition-opacity ${
+              className={`inline-flex items-center overflow-hidden rounded-md border font-mono text-[11px] transition-opacity ${
                 bill.discountEnabled ? '' : 'opacity-45'
               } ${
                 isMidnight
@@ -544,38 +589,19 @@ export function ReceiptCard({
               >
                 {bill.discountType === 'percent' ? '%' : currencyMeta.symbol}
               </button>
-              <input
+              <BufferedNumberInput
                 id="discount-input"
-                type="number"
-                min={0}
-                max={bill.discountType === 'percent' ? 100 : 1000000}
-                step={
-                  bill.discountType === 'percent'
-                    ? 1
-                    : currencyMeta.decimals === 0
-                      ? 1
-                      : 0.5
-                }
+                value={discountDisplayValue}
                 disabled={!bill.discountEnabled}
-                value={
-                  bill.discountType === 'percent' || currencyMeta.decimals === 0
-                    ? bill.discountValue
-                    : Number((bill.discountValue / 100).toFixed(2))
-                }
-                onChange={(e) => {
-                  const raw = Number(e.target.value);
-                  if (!Number.isFinite(raw)) {
-                    onSetDiscountValue(0);
-                    return;
-                  }
+                ariaLabel="Discount amount"
+                className={`w-14 bg-transparent px-1.5 py-0.5 text-right font-mono text-xs font-semibold tabular-nums focus:outline-none ${primaryTextClass}`}
+                onCommit={(raw) => {
                   if (bill.discountType === 'percent' || currencyMeta.decimals === 0) {
                     onSetDiscountValue(raw);
                   } else {
                     onSetDiscountValue(Math.round(raw * 100));
                   }
                 }}
-                className={`w-14 bg-transparent px-1.5 py-0.5 text-right font-mono text-xs font-semibold tabular-nums focus:outline-none ${primaryTextClass}`}
-                aria-label="Discount amount"
               />
             </div>
           </div>
@@ -594,6 +620,7 @@ export function ReceiptCard({
           </span>
         </div>
 
+        {/* Service Charge */}
         <div className={`flex items-center justify-between gap-2 ${secondaryTextClass}`}>
           <div className="flex items-center gap-2.5">
             <button
@@ -602,7 +629,7 @@ export function ReceiptCard({
               aria-checked={bill.serviceChargeEnabled}
               aria-label="Enable Service Charge"
               onClick={onToggleServiceCharge}
-              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ${
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 print:hidden ${
                 bill.serviceChargeEnabled
                   ? 'bg-emerald-primary'
                   : isMidnight
@@ -631,17 +658,13 @@ export function ReceiptCard({
                   : 'border-sage-border bg-sage-subtle/60'
               }`}
             >
-              <input
+              <BufferedNumberInput
                 id="service-charge-input"
-                type="number"
-                min={0}
-                max={50}
-                step={0.5}
-                disabled={!bill.serviceChargeEnabled}
                 value={bill.serviceChargeRate}
-                onChange={(e) => onSetServiceChargeRate(Number(e.target.value))}
+                disabled={!bill.serviceChargeEnabled}
+                ariaLabel="Service charge percentage"
                 className={`w-10 bg-transparent text-right font-mono text-xs font-semibold tabular-nums focus:outline-none ${primaryTextClass}`}
-                aria-label="Service charge percentage"
+                onCommit={onSetServiceChargeRate}
               />
               <span className={`ml-0.5 font-mono text-[11px] ${mutedTextClass}`}>%</span>
             </div>
@@ -655,6 +678,7 @@ export function ReceiptCard({
           </span>
         </div>
 
+        {/* SST */}
         <div className={`flex items-center justify-between gap-2 ${secondaryTextClass}`}>
           <div className="flex items-center gap-2.5">
             <button
@@ -663,7 +687,7 @@ export function ReceiptCard({
               aria-checked={bill.sstEnabled}
               aria-label="Enable SST"
               onClick={onToggleSst}
-              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ${
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 print:hidden ${
                 bill.sstEnabled
                   ? 'bg-emerald-primary'
                   : isMidnight
@@ -692,17 +716,13 @@ export function ReceiptCard({
                   : 'border-sage-border bg-sage-subtle/60'
               }`}
             >
-              <input
+              <BufferedNumberInput
                 id="sst-input"
-                type="number"
-                min={0}
-                max={50}
-                step={0.5}
-                disabled={!bill.sstEnabled}
                 value={bill.sstRate}
-                onChange={(e) => onSetSstRate(Number(e.target.value))}
+                disabled={!bill.sstEnabled}
+                ariaLabel="SST percentage"
                 className={`w-10 bg-transparent text-right font-mono text-xs font-semibold tabular-nums focus:outline-none ${primaryTextClass}`}
-                aria-label="SST percentage"
+                onCommit={onSetSstRate}
               />
               <span className={`ml-0.5 font-mono text-[11px] ${mutedTextClass}`}>%</span>
             </div>
@@ -716,7 +736,7 @@ export function ReceiptCard({
           </span>
         </div>
 
-        <div className="flex items-center justify-between pt-1">
+        <div className="flex items-center justify-between pt-1 print:hidden">
           <span className={`text-xs font-medium ${secondaryTextClass}`}>
             Split tax proportionally
           </span>
@@ -756,9 +776,7 @@ export function ReceiptCard({
         </div>
 
         {/* Host Remarks / Table Note */}
-        <div
-          className={`pt-3 ${bill.remarks.trim() ? '' : 'print:hidden'}`}
-        >
+        <div className={`pt-3 ${bill.remarks.trim() ? '' : 'print:hidden'}`}>
           <label
             htmlFor="receipt-remarks-input"
             className={`block font-mono text-[10px] font-semibold tracking-wider uppercase ${mutedTextClass}`}
@@ -783,8 +801,84 @@ export function ReceiptCard({
             }`}
           />
         </div>
+
+        {/* Bottom Export / Print Footer Action */}
+        <div className="flex justify-end pt-2 print:hidden">
+          <button
+            type="button"
+            onClick={onOpenExport}
+            className={`inline-flex h-9 items-center gap-2 rounded-full border px-4 text-xs font-semibold shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs active:translate-y-0 active:scale-[0.98] ${
+              isMidnight
+                ? 'border-[#2D3D35] bg-[#1C2520] text-[#E6EDE9] hover:border-[#3D5247] hover:bg-[#232F28]'
+                : 'border-sage-border bg-porcelain text-ink-secondary hover:border-sage-border-strong hover:bg-sage-subtle hover:text-ink-primary'
+            }`}
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Preview / Download PNG / Print</span>
+          </button>
+        </div>
       </div>
     </article>
+  );
+}
+
+interface BufferedNumberInputProps {
+  id: string;
+  value: number;
+  disabled?: boolean;
+  ariaLabel: string;
+  className: string;
+  onCommit: (next: number) => void;
+}
+
+function BufferedNumberInput({
+  id,
+  value,
+  disabled,
+  ariaLabel,
+  className,
+  onCommit,
+}: BufferedNumberInputProps) {
+  const [text, setText] = useState(String(value));
+  const [isFocused, setIsFocused] = useState(false);
+
+  useEffect(() => {
+    if (!isFocused) {
+      setText(String(value));
+    }
+  }, [value, isFocused]);
+
+  return (
+    <input
+      id={id}
+      type="text"
+      inputMode="decimal"
+      disabled={disabled}
+      value={text}
+      aria-label={ariaLabel}
+      onFocus={() => setIsFocused(true)}
+      onChange={(e) => {
+        const nextStr = e.target.value;
+        setText(nextStr);
+        if (nextStr.trim() === '') return;
+        const parsed = Number(nextStr);
+        if (Number.isFinite(parsed) && parsed >= 0) {
+          onCommit(parsed);
+        }
+      }}
+      onBlur={() => {
+        setIsFocused(false);
+        const parsed = Number(text);
+        if (!text.trim() || !Number.isFinite(parsed) || parsed < 0) {
+          onCommit(0);
+          setText('0');
+        } else {
+          onCommit(parsed);
+          setText(String(parsed));
+        }
+      }}
+      className={className}
+    />
   );
 }
 
@@ -795,7 +889,10 @@ interface EditableReceiptRowProps {
   currency: BillState['currency'];
   diners: Diner[];
   claimedBy: string[];
+  claimWeights?: Record<string, number>;
+  isMidnight: boolean;
   onToggleClaim: (dinerId: string) => void;
+  onSetWeight: (dinerId: string, weight: number) => void;
   onSave: (name: string, amountCents: number) => void;
   onRemove: () => void;
 }
@@ -807,7 +904,10 @@ function EditableReceiptRow({
   currency,
   diners,
   claimedBy,
+  claimWeights,
+  isMidnight,
   onToggleClaim,
+  onSetWeight,
   onSave,
   onRemove,
 }: EditableReceiptRowProps) {
@@ -824,10 +924,18 @@ function EditableReceiptRow({
     }
   };
 
+  const inputSurface = isMidnight
+    ? 'border-[#32443A] bg-[#1B241F] text-[#F3F5F2]'
+    : 'border-sage-border-strong bg-porcelain text-ink-primary';
+
   return (
     <div role="listitem" className="space-y-2 py-2.5">
       <div className="flex items-center gap-2">
-        <span className="w-5 shrink-0 font-mono text-[11px] text-ink-muted tabular-nums">
+        <span
+          className={`w-5 shrink-0 font-mono text-[11px] tabular-nums ${
+            isMidnight ? 'text-[#95A69D]' : 'text-ink-muted'
+          }`}
+        >
           {String(index + 1).padStart(2, '0')}
         </span>
         <input
@@ -837,7 +945,7 @@ function EditableReceiptRow({
           onChange={(e) => setDraftName(e.target.value)}
           onBlur={commit}
           aria-label={`Edit item ${index + 1} name`}
-          className="h-9 min-w-0 flex-1 rounded-lg border border-sage-border-strong bg-porcelain px-2.5 text-xs font-medium text-ink-primary"
+          className={`h-9 min-w-0 flex-1 rounded-lg border px-2.5 text-xs font-medium ${inputSurface}`}
         />
         <input
           type="text"
@@ -846,13 +954,17 @@ function EditableReceiptRow({
           onChange={(e) => setDraftPrice(e.target.value)}
           onBlur={commit}
           aria-label={`Edit item ${index + 1} price`}
-          className="h-9 w-24 rounded-lg border border-sage-border-strong bg-porcelain px-2 text-right font-mono text-xs font-medium text-ink-primary tabular-nums"
+          className={`h-9 w-24 rounded-lg border px-2 text-right font-mono text-xs font-medium tabular-nums ${inputSurface}`}
         />
         <button
           type="button"
           onClick={onRemove}
           aria-label={`Delete ${name}`}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-sage-subtle hover:text-amber-ink"
+          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
+            isMidnight
+              ? 'text-[#95A69D] hover:bg-[#232F28] hover:text-amber-300'
+              : 'text-ink-muted hover:bg-sage-subtle hover:text-amber-ink'
+          }`}
         >
           <Trash2 className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -861,26 +973,48 @@ function EditableReceiptRow({
         {diners.map((d) => {
           const color = getDinerColor(d.colorIndex);
           const checked = claimedBy.includes(d.id);
+          const weight = claimWeights?.[d.id] ?? 1;
           return (
-            <button
-              key={d.id}
-              type="button"
-              aria-pressed={checked}
-              onClick={() => onToggleClaim(d.id)}
-              style={{
-                backgroundColor: checked ? color.pillBg : undefined,
-                color: checked ? color.pillText : undefined,
-                borderColor: checked ? color.activeBorder : undefined,
-              }}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-all ${
-                checked
-                  ? 'shadow-2xs'
-                  : 'border-sage-border bg-sage-subtle/40 text-ink-muted hover:text-ink-primary'
-              }`}
-            >
-              {checked && <Check className="h-3 w-3" aria-hidden="true" />}
-              <span>{d.name}</span>
-            </button>
+            <div key={d.id} className="inline-flex items-center gap-0.5">
+              <button
+                type="button"
+                aria-pressed={checked}
+                onClick={() => onToggleClaim(d.id)}
+                style={{
+                  backgroundColor: checked ? color.pillBg : undefined,
+                  color: checked ? color.pillText : undefined,
+                  borderColor: checked ? color.activeBorder : undefined,
+                }}
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-all ${
+                  checked
+                    ? 'shadow-2xs'
+                    : isMidnight
+                      ? 'border-[#2E3D35] bg-[#1B241F] text-[#95A69D] hover:text-[#F3F5F2]'
+                      : 'border-sage-border bg-sage-subtle/40 text-ink-muted hover:text-ink-primary'
+                }`}
+              >
+                {checked && <Check className="h-3 w-3" aria-hidden="true" />}
+                <span>{d.name}</span>
+                {checked && weight > 1 && (
+                  <span className="font-mono text-[10px]">×{weight}</span>
+                )}
+              </button>
+              {checked && (
+                <button
+                  type="button"
+                  onClick={() => onSetWeight(d.id, weight >= 5 ? 1 : weight + 1)}
+                  aria-label={`Increase ${d.name}'s portions on ${name} (currently ${weight})`}
+                  title="Tap to cycle portions (×1 to ×5)"
+                  className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1 font-mono text-[10px] font-bold transition-colors ${
+                    isMidnight
+                      ? 'border-[#32443A] bg-[#232F28] text-[#C2CFC8] hover:text-white'
+                      : 'border-sage-border bg-porcelain text-ink-secondary hover:bg-sage-subtle'
+                  }`}
+                >
+                  +
+                </button>
+              )}
+            </div>
           );
         })}
       </div>

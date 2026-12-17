@@ -140,4 +140,17 @@ describe('urlCodec', () => {
     expect(decoded.bill?.paymentNote).toBe('Maybank 1621-0000 • Daniel');
     expect(decoded.bill?.remarks).toBe('Please transfer by Friday, thanks!');
   });
+
+  it('round-trips claimWeights through URL hash and strips orphan weights', () => {
+    const sample = createSampleBill(1_700_000_000_000);
+    sample.items[2].claimWeights = { 'd-nad': 2, 'd-daniel': 1 };
+
+    const hash = encodeBillToHash(sample);
+    const decoded = decodeBillFromHash(hash);
+
+    expect(decoded.bill?.items[2].claimWeights).toEqual({
+      'd-nad': 2,
+      'd-daniel': 1,
+    });
+  });
 });

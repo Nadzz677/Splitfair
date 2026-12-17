@@ -122,7 +122,7 @@ export function distributeByWeights(
     return a.index - b.index;
   });
 
-  for (let i = 0; i < remainder; i++) {
+  for (let i = 0; i < remainder && i < remainders.length; i++) {
     floors[remainders[i].index] += 1;
   }
 
@@ -160,10 +160,14 @@ export function calculateBillSummary(bill: BillState): BillSummary {
     assignedItemCount += 1;
     assignedSubtotalCents += amount;
 
-    const splitShares = distributeByWeights(
-      amount,
-      new Array<number>(validClaimants.length).fill(1),
-    );
+    const itemWeights = validClaimants.map((dinerId) => {
+      const rawW = item.claimWeights?.[dinerId];
+      return typeof rawW === 'number' && Number.isFinite(rawW) && rawW >= 1
+        ? Math.min(20, Math.round(rawW))
+        : 1;
+    });
+
+    const splitShares = distributeByWeights(amount, itemWeights);
 
     validClaimants.forEach((dinerId, idx) => {
       baseCentsByDiner.set(

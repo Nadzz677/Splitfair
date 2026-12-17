@@ -33,6 +33,7 @@ interface CompactItem {
   n: string;
   a: number;
   cb: string[];
+  cw?: Record<string, number>;
 }
 
 interface CompactBill {
@@ -168,11 +169,32 @@ export function validateAndSanitizeBill(raw: unknown): BillState | null {
       ),
     );
 
+    const rawWeights = it.cw ?? it.claimWeights;
+    let claimWeights: Record<string, number> | undefined;
+    if (rawWeights && typeof rawWeights === 'object') {
+      const weightObj = rawWeights as Record<string, unknown>;
+      const validWeights: Record<string, number> = {};
+      let hasNonDefault = false;
+      for (const cid of claimedBy) {
+        if (!Object.hasOwn(weightObj, cid)) continue;
+        const val = weightObj[cid];
+        if (typeof val === 'number' && Number.isFinite(val) && val >= 1) {
+          const clamped = Math.min(20, Math.round(val));
+          validWeights[cid] = clamped;
+          if (clamped > 1) hasNonDefault = true;
+        }
+      }
+      if (hasNonDefault) {
+        claimWeights = validWeights;
+      }
+    }
+
     items.push({
       id,
       name: sanitizePlainText(it.n ?? it.name, MAX_TEXT_LENGTH, `Item ${i + 1}`),
       amountCents,
       claimedBy,
+      ...(claimWeights ? { claimWeights } : {}),
     });
   }
 
@@ -272,12 +294,18 @@ export function encodeBillToHash(bill: BillState): string {
       c: d.colorIndex,
       p: d.paid,
     })),
-    it: bill.items.map((it) => ({
-      id: it.id,
-      n: it.name,
-      a: it.amountCents,
-      cb: it.claimedBy,
-    })),
+    it: bill.items.map((it) => {
+      const hasCustomWeight =
+        it.claimWeights &&
+        Object.values(it.claimWeights).some((w) => w > 1);
+      return {
+        id: it.id,
+        n: it.name,
+        a: it.amountCents,
+        cb: it.claimedBy,
+        ...(hasCustomWeight ? { cw: it.claimWeights } : {}),
+      };
+    }),
   };
 
   const compressed = compressToEncodedURIComponent(JSON.stringify(compact));
@@ -302,7 +330,7 @@ export function decodeBillFromHash(hash: string): {
 
   try {
     const json = decompressFromEncodedURIComponent(encoded);
-    if (!json) {
+    if (!json || json.length > 65_536) {
       return { bill: null, error: 'Shared table link could not be decoded.' };
     }
     const parsed: unknown = JSON.parse(json);

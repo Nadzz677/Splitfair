@@ -49,12 +49,13 @@ export function parseReceiptText(
       : /^(.*?)\s+(?:RM|MYR|SGD|USD|GBP|EUR|IDR|JPY|THB|S\$|Rp|\$|£|€|¥|฿)?\s*([\d,]+\.\d{2})\s*$/i;
 
   for (const rawLine of lines) {
+    if (rawLine.length > 500) continue;
     const line = rawLine
       .replace(/[\u0000-\u001F\u007F]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
 
-    if (!line || line.length < 3) continue;
+    if (!line || line.length < 2) continue;
     if (NOISE_KEYWORDS.some((re) => re.test(line))) continue;
     // Skip date/time-only lines like "13 Dec 2026 13:45"
     if (/^\d{1,2}\s+[A-Za-z]{3,9}\s+\d{2,4}/.test(line)) continue;
@@ -64,13 +65,14 @@ export function parseReceiptText(
     if (!match) continue;
 
     const rawName = match[1]
+      .slice(0, 120)
       .replace(/^\d+\s*[xX×]\s*/, '') // strip leading "1x " or "2 x "
       .replace(CURRENCY_PREFIX_RE, '')
       .replace(/[._-]{2,}$/, '')
       .trim()
       .slice(0, 80);
 
-    if (!rawName || !/[A-Za-z]/.test(rawName)) continue;
+    if (!rawName || !/\p{L}/u.test(rawName)) continue;
 
     const priceToken = match[2].replace(/,/g, '');
     const numeric = Number(priceToken);
