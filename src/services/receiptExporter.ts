@@ -72,7 +72,8 @@ const THEME_TOKENS: Record<ReceiptTheme, ThemeTokens> = {
 };
 
 function formatExportDate(ts: number): string {
-  const date = new Date(ts);
+  const safeTs = Number.isFinite(ts) ? ts : Date.now();
+  const date = new Date(safeTs);
   const day = date.getDate();
   const month = date.toLocaleString('en-GB', { month: 'short' }).toUpperCase();
   const year = date.getFullYear();
@@ -123,8 +124,11 @@ export async function renderReceiptToPngDataUrl(
     await document.fonts.ready;
   }
 
-  const theme = THEME_TOKENS[bill.receiptTheme ?? 'classic'];
-  const scale = 3; // 3x Retina crispness
+  const themeKey: ReceiptTheme =
+    bill.receiptTheme && Object.hasOwn(THEME_TOKENS, bill.receiptTheme)
+      ? bill.receiptTheme
+      : 'classic';
+  const theme = THEME_TOKENS[themeKey];
   const outerW = 540;
   const padOuter = 24;
   const cardX = padOuter;
@@ -165,9 +169,14 @@ export async function renderReceiptToPngDataUrl(
   const cardH = headerH + itemsH + totalsH + settlementH;
   const outerH = padOuter * 2 + cardH + teethH;
 
+  // Dynamically clamp scale so tall receipts stay under iOS Safari / browser canvas limits
+  const maxDimScale = 16_000 / Math.max(outerW, outerH);
+  const maxAreaScale = Math.sqrt(16_000_000 / (outerW * outerH));
+  const scale = Math.max(1, Math.min(3, maxDimScale, maxAreaScale));
+
   const canvas = document.createElement('canvas');
-  canvas.width = outerW * scale;
-  canvas.height = outerH * scale;
+  canvas.width = Math.round(outerW * scale);
+  canvas.height = Math.round(outerH * scale);
 
   const ctx = canvas.getContext('2d');
   if (!ctx) {
@@ -230,7 +239,11 @@ export async function renderReceiptToPngDataUrl(
   ctx.textAlign = 'center';
   ctx.fillStyle = theme.textMuted;
   ctx.font = '600 10px "JetBrains Mono", monospace';
-  ctx.fillText(`SPLITFAIR • TABLE #${bill.roomCode}`, cardX + cardW / 2, cursorY);
+  ctx.fillText(
+    truncateText(ctx, `SPLITFAIR • TABLE #${bill.roomCode}`, contentW),
+    cardX + cardW / 2,
+    cursorY,
+  );
 
   // Subtle emerald ALL SETTLED ink stamp when everyone has paid
   const allSettled =
@@ -469,9 +482,13 @@ export async function renderReceiptToPngDataUrl(
   ctx.fillStyle = theme.textMuted;
   ctx.font = '700 10px "JetBrains Mono", monospace';
   ctx.fillText(
-    hostDiner
-      ? `SETTLEMENT SUMMARY • PAID BY ${hostDiner.name.toUpperCase()}`
-      : 'SETTLEMENT SUMMARY',
+    truncateText(
+      ctx,
+      hostDiner
+        ? `SETTLEMENT SUMMARY • PAID BY ${hostDiner.name.toUpperCase()}`
+        : 'SETTLEMENT SUMMARY',
+      contentW,
+    ),
     cardX + innerPadX,
     cursorY,
   );
@@ -487,19 +504,23 @@ export async function renderReceiptToPngDataUrl(
     ctx.fillStyle = c.dot;
     ctx.fill();
 
+    const totalStr = formatMinorUnits(s?.totalCents ?? 0, bill.currency);
+    ctx.font = '600 12px "JetBrains Mono", monospace';
+    const totalW = ctx.measureText(totalStr).width;
+
     ctx.textAlign = 'left';
     ctx.fillStyle = theme.textPrimary;
     ctx.font = '600 12px "Plus Jakarta Sans", sans-serif';
     const badge = isHost ? '  ★ Host' : diner.paid ? '  ✓ Paid' : '';
-    ctx.fillText(`${diner.name}${badge}`, cardX + innerPadX + 14, cursorY);
+    ctx.fillText(
+      truncateText(ctx, `${diner.name}${badge}`, contentW - 24 - totalW),
+      cardX + innerPadX + 14,
+      cursorY,
+    );
 
     ctx.textAlign = 'right';
     ctx.font = '600 12px "JetBrains Mono", monospace';
-    ctx.fillText(
-      formatMinorUnits(s?.totalCents ?? 0, bill.currency),
-      cardX + cardW - innerPadX,
-      cursorY,
-    );
+    ctx.fillText(totalStr, cardX + cardW - innerPadX, cursorY);
     cursorY += 24;
   }
 

@@ -62,11 +62,19 @@ export function parsePriceToMinorUnits(
   return Math.round(numeric * 100);
 }
 
+const MAX_MINOR_AMOUNT = 1_000_000_000;
+
 export function rescaleBillCurrency(
   bill: BillState,
   nextCurrency: CurrencyCode,
 ): BillState {
   if (bill.currency === nextCurrency) return bill;
+  if (
+    !Object.hasOwn(CURRENCIES, bill.currency) ||
+    !Object.hasOwn(CURRENCIES, nextCurrency)
+  ) {
+    return bill;
+  }
   const prevDecimals = CURRENCIES[bill.currency].decimals;
   const nextDecimals = CURRENCIES[nextCurrency].decimals;
 
@@ -80,11 +88,22 @@ export function rescaleBillCurrency(
     currency: nextCurrency,
     discountValue:
       bill.discountType === 'fixed'
-        ? Math.max(0, Math.round(bill.discountValue * factor))
+        ? Math.min(
+            MAX_MINOR_AMOUNT,
+            Math.max(0, Math.round((bill.discountValue || 0) * factor)),
+          )
         : bill.discountValue,
     items: bill.items.map((item) => ({
       ...item,
-      amountCents: Math.max(0, Math.round(item.amountCents * factor)),
+      amountCents: Math.min(
+        MAX_MINOR_AMOUNT,
+        Math.max(
+          0,
+          Math.round(
+            (Number.isFinite(item.amountCents) ? item.amountCents : 0) * factor,
+          ),
+        ),
+      ),
     })),
   };
 }
@@ -100,13 +119,18 @@ export function distributeByWeights(
 ): number[] {
   const n = weights.length;
   if (n === 0) return [];
-  const safeTotal = Math.max(0, Math.round(totalCents));
-  const totalWeight = weights.reduce((acc, w) => acc + Math.max(0, w), 0);
+  const safeTotal = Number.isFinite(totalCents)
+    ? Math.max(0, Math.round(totalCents))
+    : 0;
+  const safeWeights = weights.map((w) =>
+    Number.isFinite(w) && w > 0 ? w : 0,
+  );
+  const totalWeight = safeWeights.reduce((acc, w) => acc + w, 0);
   if (safeTotal === 0 || totalWeight <= 0) {
     return new Array<number>(n).fill(0);
   }
 
-  const exactShares = weights.map((w) => (safeTotal * Math.max(0, w)) / totalWeight);
+  const exactShares = safeWeights.map((w) => (safeTotal * w) / totalWeight);
   const floors = exactShares.map((val) => Math.floor(val));
   let remainder = safeTotal - floors.reduce((acc, v) => acc + v, 0);
 
@@ -145,7 +169,9 @@ export function calculateBillSummary(bill: BillState): BillSummary {
   let assignedItemCount = 0;
 
   for (const item of bill.items) {
-    const amount = Math.max(0, Math.round(item.amountCents));
+    const amount = Number.isFinite(item.amountCents)
+      ? Math.min(MAX_MINOR_AMOUNT, Math.max(0, Math.round(item.amountCents)))
+      : 0;
     subtotalCents += amount;
 
     // Only keep valid existing diner IDs, ordered stably by canonical diner list order
@@ -161,7 +187,10 @@ export function calculateBillSummary(bill: BillState): BillSummary {
     assignedSubtotalCents += amount;
 
     const itemWeights = validClaimants.map((dinerId) => {
-      const rawW = item.claimWeights?.[dinerId];
+      const rawW =
+        item.claimWeights && Object.hasOwn(item.claimWeights, dinerId)
+          ? item.claimWeights[dinerId]
+          : undefined;
       return typeof rawW === 'number' && Number.isFinite(rawW) && rawW >= 1
         ? Math.min(20, Math.round(rawW))
         : 1;

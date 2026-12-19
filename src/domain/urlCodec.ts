@@ -15,7 +15,8 @@ import {
 } from './types';
 
 const HASH_PREFIX = '#s=';
-const MAX_HASH_LENGTH = 16_384;
+const MAX_HASH_LENGTH = 8_192;
+const MAX_DECODED_JSON_LENGTH = 65_536;
 const MAX_DINERS = 20;
 const MAX_ITEMS = 100;
 const MAX_TEXT_LENGTH = 80;
@@ -58,11 +59,16 @@ interface CompactBill {
   it: CompactItem[];
 }
 
-function sanitizePlainText(value: unknown, maxLen: number, fallback: string): string {
+export function sanitizePlainText(
+  value: unknown,
+  maxLen: number,
+  fallback: string,
+): string {
   if (typeof value !== 'string') return fallback;
-  // Strip ASCII control characters, normalize whitespace
+  // Strip ASCII control characters, Unicode bidi overrides/isolates, and line/paragraph separators
   const cleaned = value
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/[\u061C\u200B-\u200F\u2028-\u202F\u2060-\u206F]/g, '')
     .replace(/[\t\r\n]+/g, ' ')
     .replace(/\s{2,}/g, ' ')
     .trim()
@@ -74,16 +80,35 @@ const RESERVED_KEYS = new Set([
   '__proto__',
   'constructor',
   'prototype',
-  'toString',
-  'valueOf',
-  'hasOwnProperty',
+  'tostring',
+  'valueof',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  'tolocalestring',
+  '__definegetter__',
+  '__definesetter__',
+  '__lookupgetter__',
+  '__lookupsetter__',
 ]);
 
 function sanitizeId(value: unknown, fallback: string): string {
   if (typeof value !== 'string') return fallback;
   const cleaned = value.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
-  if (!cleaned || RESERVED_KEYS.has(cleaned)) return fallback;
+  if (!cleaned || RESERVED_KEYS.has(cleaned.toLowerCase())) return fallback;
   return cleaned;
+}
+
+function sanitizeRoomCode(value: unknown): string {
+  if (typeof value !== 'string') return '842';
+  const cleaned = value
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, MAX_ROOM_CODE_LENGTH);
+  return cleaned || '842';
+}
+
+function parseBool(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
 }
 
 function clampRate(value: unknown, fallback: number): number {
@@ -92,7 +117,7 @@ function clampRate(value: unknown, fallback: number): number {
 }
 
 export function validateAndSanitizeBill(raw: unknown): BillState | null {
-  if (!raw || typeof raw !== 'object') return null;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
 
   if (obj.v !== 1 && obj.version !== 1) return null;
@@ -164,6 +189,7 @@ export function validateAndSanitizeBill(raw: unknown): BillState | null {
     const claimedBy = Array.from(
       new Set(
         rawClaimed
+          .slice(0, MAX_DINERS * 2)
           .filter((cid): cid is string => typeof cid === 'string')
           .filter((cid) => seenDinerIds.has(cid)),
       ),
@@ -171,9 +197,9 @@ export function validateAndSanitizeBill(raw: unknown): BillState | null {
 
     const rawWeights = it.cw ?? it.claimWeights;
     let claimWeights: Record<string, number> | undefined;
-    if (rawWeights && typeof rawWeights === 'object') {
+    if (rawWeights && typeof rawWeights === 'object' && !Array.isArray(rawWeights)) {
       const weightObj = rawWeights as Record<string, unknown>;
-      const validWeights: Record<string, number> = {};
+      const validWeights: Record<string, number> = Object.create(null);
       let hasNonDefault = false;
       for (const cid of claimedBy) {
         if (!Object.hasOwn(weightObj, cid)) continue;
@@ -244,22 +270,22 @@ export function validateAndSanitizeBill(raw: unknown): BillState | null {
 
   return {
     version: 1,
-    roomCode: sanitizePlainText(obj.rc ?? obj.roomCode, MAX_ROOM_CODE_LENGTH, '842'),
+    roomCode: sanitizeRoomCode(obj.rc ?? obj.roomCode),
     venueName: sanitizePlainText(obj.vn ?? obj.venueName, MAX_TEXT_LENGTH, 'Shared Table Bill'),
     createdAt,
     currency,
     receiptTheme,
-    serviceChargeEnabled: Boolean(obj.sce ?? obj.serviceChargeEnabled ?? true),
-    sstEnabled: Boolean(obj.sste ?? obj.sstEnabled ?? true),
+    serviceChargeEnabled: parseBool(obj.sce ?? obj.serviceChargeEnabled, true),
+    sstEnabled: parseBool(obj.sste ?? obj.sstEnabled, true),
     serviceChargeRate: clampRate(obj.sc ?? obj.serviceChargeRate, 0),
     sstRate: clampRate(obj.sst ?? obj.sstRate, 0),
-    discountEnabled: Boolean(obj.de ?? obj.discountEnabled ?? false),
+    discountEnabled: parseBool(obj.de ?? obj.discountEnabled, false),
     discountType,
     discountValue,
     paidByDinerId,
     paymentNote,
     remarks,
-    splitTaxProportionally: Boolean(obj.sp ?? obj.splitTaxProportionally ?? true),
+    splitTaxProportionally: parseBool(obj.sp ?? obj.splitTaxProportionally, true),
     diners,
     items,
   };
@@ -330,7 +356,7 @@ export function decodeBillFromHash(hash: string): {
 
   try {
     const json = decompressFromEncodedURIComponent(encoded);
-    if (!json || json.length > 65_536) {
+    if (!json || json.length > MAX_DECODED_JSON_LENGTH) {
       return { bill: null, error: 'Shared table link could not be decoded.' };
     }
     const parsed: unknown = JSON.parse(json);

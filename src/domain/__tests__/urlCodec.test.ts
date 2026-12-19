@@ -153,4 +153,18 @@ describe('urlCodec', () => {
       'd-daniel': 1,
     });
   });
+
+  it('strips Unicode bidi overrides, path-unsafe roomCode chars, and rejects arrays', () => {
+    expect(validateAndSanitizeBill([])).toBeNull();
+
+    const sneaky = validateAndSanitizeBill({
+      v: 1,
+      rc: '../etc\u202E842',
+      vn: 'Cafe\u202Egp.exe',
+      d: [],
+      it: [],
+    });
+    expect(sneaky?.roomCode).toBe('etc842');
+    expect(sneaky?.venueName).toBe('Cafegp.exe');
+  });
 });

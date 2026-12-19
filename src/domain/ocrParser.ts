@@ -34,21 +34,29 @@ const NOISE_KEYWORDS = [
 
 const CURRENCY_PREFIX_RE = /^(RM|MYR|SGD|USD|GBP|EUR|IDR|JPY|THB|S\$|Rp|\$|£|€|¥|฿)\s*/i;
 
+const MAX_OCR_TEXT_LENGTH = 100_000;
+const MAX_OCR_LINES = 500;
+const MAX_OCR_RESULTS = 100;
+
 export function parseReceiptText(
   rawText: string,
   currency: CurrencyCode,
 ): ParsedReceiptItem[] {
-  const meta = CURRENCIES[currency];
-  const lines = rawText.split(/\r?\n/);
+  const meta = Object.hasOwn(CURRENCIES, currency)
+    ? CURRENCIES[currency]
+    : CURRENCIES.MYR;
+  const boundedText = rawText.slice(0, MAX_OCR_TEXT_LENGTH);
+  const lines = boundedText.split(/\r?\n/, MAX_OCR_LINES);
   const results: ParsedReceiptItem[] = [];
 
   // Match trailing price token at the end of a receipt line
   const pricePattern =
     meta.decimals === 0
-      ? /^(.*?)\s+(?:RM|MYR|SGD|USD|GBP|EUR|IDR|JPY|THB|S\$|Rp|\$|£|€|¥|฿)?\s*([\d,]+)\s*$/i
-      : /^(.*?)\s+(?:RM|MYR|SGD|USD|GBP|EUR|IDR|JPY|THB|S\$|Rp|\$|£|€|¥|฿)?\s*([\d,]+\.\d{2})\s*$/i;
+      ? /^(.+?)\s+(?:RM|MYR|SGD|USD|GBP|EUR|IDR|JPY|THB|S\$|Rp|\$|£|€|¥|฿)?\s*([\d,]+)\s*$/i
+      : /^(.+?)\s+(?:RM|MYR|SGD|USD|GBP|EUR|IDR|JPY|THB|S\$|Rp|\$|£|€|¥|฿)?\s*([\d,]+\.\d{2})\s*$/i;
 
   for (const rawLine of lines) {
+    if (results.length >= MAX_OCR_RESULTS) break;
     if (rawLine.length > 500) continue;
     const line = rawLine
       .replace(/[\u0000-\u001F\u007F]/g, ' ')

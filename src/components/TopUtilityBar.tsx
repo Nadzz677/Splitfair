@@ -91,7 +91,12 @@ export function TopUtilityBar({
           <select
             id="currency-select"
             value={currency}
-            onChange={(e) => onCurrencyChange(e.target.value as CurrencyCode)}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (Object.hasOwn(CURRENCIES, val)) {
+                onCurrencyChange(val as CurrencyCode);
+              }
+            }}
             className="h-10 rounded-full border border-sage-border bg-porcelain px-3.5 font-mono text-xs font-semibold text-ink-primary shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:border-sage-border-strong hover:shadow-xs"
             aria-label="Select currency"
           >

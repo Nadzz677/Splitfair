@@ -53,11 +53,11 @@ export function formatChatSummary(bill: BillState, summary: BillSummary): string
 
   if (bill.paymentNote.trim()) {
     lines.push('');
-    lines.push(`Pay to: ${bill.paymentNote.trim()}`);
+    lines.push(`Pay to: ${bill.paymentNote.replace(/[\r\n]+/g, ' ').trim()}`);
   }
 
   if (bill.remarks.trim()) {
-    lines.push(`Remarks: ${bill.remarks.trim()}`);
+    lines.push(`Remarks: ${bill.remarks.replace(/[\r\n]+/g, ' ').trim()}`);
   }
 
   if (summary.unassignedItemCount > 0) {

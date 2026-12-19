@@ -1,6 +1,6 @@
 import { Check, Copy, QrCode, Share2, ShieldCheck, X } from 'lucide-react';
 import QRCode from 'qrcode';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { BillState } from '../domain/types';
 
 interface ShareTableModalProps {
@@ -11,6 +11,8 @@ interface ShareTableModalProps {
   onCopyLink: () => Promise<boolean>;
 }
 
+const MAX_QR_BYTES_M = 2200;
+
 export function ShareTableModal({
   isOpen,
   bill,
@@ -18,8 +20,10 @@ export function ShareTableModal({
   onClose,
   onCopyLink,
 }: ShareTableModalProps) {
-  const [qrSvgDataUrl, setQrSvgDataUrl] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [qrTooLarge, setQrTooLarge] = useState(false);
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
 
   const canNativeShare =
     typeof navigator !== 'undefined' && typeof navigator.share === 'function';
@@ -27,22 +31,29 @@ export function ShareTableModal({
   useEffect(() => {
     if (!isOpen || !shareUrl) return;
     let cancelled = false;
+    setQrDataUrl(null);
+    setQrTooLarge(false);
 
-    QRCode.toDataURL(shareUrl, {
-      width: 280,
-      margin: 2,
-      color: {
-        dark: '#141C17',
-        light: '#FFFFFF',
-      },
-      errorCorrectionLevel: 'M',
-    })
-      .then((url) => {
-        if (!cancelled) setQrSvgDataUrl(url);
+    const byteLen = new TextEncoder().encode(shareUrl).length;
+    if (byteLen > MAX_QR_BYTES_M) {
+      setQrTooLarge(true);
+    } else {
+      QRCode.toDataURL(shareUrl, {
+        width: 280,
+        margin: 2,
+        color: {
+          dark: '#141C17',
+          light: '#FFFFFF',
+        },
+        errorCorrectionLevel: 'M',
       })
-      .catch(() => {
-        if (!cancelled) setQrSvgDataUrl(null);
-      });
+        .then((url) => {
+          if (!cancelled) setQrDataUrl(url);
+        })
+        .catch(() => {
+          if (!cancelled) setQrTooLarge(true);
+        });
+    }
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -52,6 +63,10 @@ export function ShareTableModal({
     return () => {
       cancelled = true;
       window.removeEventListener('keydown', onKeyDown);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
     };
   }, [isOpen, shareUrl, onClose]);
 
@@ -61,7 +76,10 @@ export function ShareTableModal({
     const ok = await onCopyLink();
     if (ok) {
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
     }
   };
 
@@ -110,9 +128,19 @@ export function ShareTableModal({
 
         <div className="p-6 text-center">
           <div className="mx-auto inline-flex rounded-2xl border border-sage-border bg-white p-3.5 shadow-card">
-            {qrSvgDataUrl ? (
+            {qrTooLarge ? (
+              <div className="flex h-52 w-52 flex-col items-center justify-center rounded-lg bg-sage-subtle/70 p-4 text-center">
+                <QrCode className="h-7 w-7 text-ink-muted" aria-hidden="true" />
+                <p className="mt-2 text-xs font-semibold text-ink-primary">
+                  Bill is too large for a QR code
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-ink-muted">
+                  Use <strong>Copy Table Link</strong> below to share in WhatsApp or Telegram.
+                </p>
+              </div>
+            ) : qrDataUrl ? (
               <img
-                src={qrSvgDataUrl}
+                src={qrDataUrl}
                 alt={`QR code for ${bill.venueName} Table #${bill.roomCode}`}
                 className="h-52 w-52 rounded-lg"
               />

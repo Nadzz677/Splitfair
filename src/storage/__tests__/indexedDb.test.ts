@@ -61,5 +61,21 @@ describe('indexedDb utilities & validation', () => {
     );
     const resSize = await validateImageFile(bigPng, 100);
     expect(resSize.valid).toBe(false);
+
+    // Reject MIME/signature mismatch (JPEG bytes claiming to be image/png)
+    const mismatched = makeFile(
+      [0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0],
+      'fake.png',
+      'image/png',
+    );
+    expect((await validateImageFile(mismatched, 2 * 1024 * 1024)).valid).toBe(false);
+
+    // Reject truncated 4-byte PNG header (missing 0D 0A 1A 0A)
+    const badPng = makeFile(
+      [0x89, 0x50, 0x4e, 0x47, 0x00, 0x00, 0x00, 0x00, 0, 0, 0, 0],
+      'bad.png',
+      'image/png',
+    );
+    expect((await validateImageFile(badPng, 2 * 1024 * 1024)).valid).toBe(false);
   });
 });

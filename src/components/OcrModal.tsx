@@ -33,11 +33,16 @@ export function OcrModal({
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const scanSessionRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-  const decimals = CURRENCIES[currency].decimals;
+  const decimals = Object.hasOwn(CURRENCIES, currency)
+    ? CURRENCIES[currency].decimals
+    : 2;
 
   const resetAndClose = () => {
     scanSessionRef.current += 1;
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
     setStatus('idle');
     setRows([]);
     setErrorMsg('');
@@ -49,6 +54,8 @@ export function OcrModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         scanSessionRef.current += 1;
+        abortControllerRef.current?.abort();
+        abortControllerRef.current = null;
         setStatus('idle');
         setRows([]);
         setErrorMsg('');
@@ -56,7 +63,11 @@ export function OcrModal({
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
@@ -64,17 +75,26 @@ export function OcrModal({
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     const sessionId = ++scanSessionRef.current;
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     setStatus('scanning');
     setProgress(5);
     setStatusText('Initializing local OCR...');
     setErrorMsg('');
 
     try {
-      const parsed = await runReceiptOcr(file, currency, (pct, msg) => {
-        if (scanSessionRef.current !== sessionId) return;
-        setProgress(pct);
-        setStatusText(msg);
-      });
+      const parsed = await runReceiptOcr(
+        file,
+        currency,
+        (pct, msg) => {
+          if (scanSessionRef.current !== sessionId) return;
+          setProgress(pct);
+          setStatusText(msg);
+        },
+        controller.signal,
+      );
       if (scanSessionRef.current !== sessionId) return;
 
       if (parsed.length === 0) {

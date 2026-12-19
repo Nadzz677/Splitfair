@@ -24,6 +24,7 @@ export function isBillExpired(
   createdAt: number,
   now: number = Date.now(),
 ): boolean {
+  if (!Number.isFinite(createdAt)) return true;
   return now - createdAt >= BILL_TTL_MS;
 }
 
@@ -31,6 +32,7 @@ export function getRemainingHours(
   createdAt: number,
   now: number = Date.now(),
 ): number {
+  if (!Number.isFinite(createdAt)) return 0;
   const remainingMs = Math.min(
     BILL_TTL_MS,
     Math.max(0, createdAt + BILL_TTL_MS - now),
@@ -38,27 +40,27 @@ export function getRemainingHours(
   return Math.ceil(remainingMs / (60 * 60 * 1000));
 }
 
-export async function validateImageFile(
-  file: File,
+export async function validateImageBlob(
+  blob: Blob,
   maxBytes: number = MAX_QR_FILE_BYTES,
-): Promise<{ valid: true } | { valid: false; reason: string }> {
-  if (!ALLOWED_IMAGE_MIMES.has(file.type)) {
+): Promise<{ valid: true; mime: string } | { valid: false; reason: string }> {
+  if (!ALLOWED_IMAGE_MIMES.has(blob.type)) {
     return {
       valid: false,
       reason: 'Only PNG, JPEG, or WebP images are supported.',
     };
   }
-  if (file.size === 0) {
+  if (blob.size === 0) {
     return { valid: false, reason: 'Selected image file is empty.' };
   }
-  if (file.size > maxBytes) {
+  if (blob.size > maxBytes) {
     const mb = (maxBytes / (1024 * 1024)).toFixed(0);
     return { valid: false, reason: `Image must be smaller than ${mb} MB.` };
   }
 
   let bytes: Uint8Array;
   try {
-    const header = file.slice(0, 12);
+    const header = blob.slice(0, 12);
     const buf =
       typeof header.arrayBuffer === 'function'
         ? await header.arrayBuffer()
@@ -77,12 +79,21 @@ export async function validateImageFile(
     return { valid: false, reason: 'File is not a valid image.' };
   }
 
+  // Full 8-byte PNG signature: 89 50 4E 47 0D 0A 1A 0A
   const isPng =
     bytes[0] === 0x89 &&
     bytes[1] === 0x50 &&
     bytes[2] === 0x4e &&
-    bytes[3] === 0x47;
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a;
+
+  // JPEG signature: FF D8 FF
   const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+
+  // WebP signature: RIFF....WEBP
   const isWebp =
     bytes[0] === 0x52 &&
     bytes[1] === 0x49 &&
@@ -93,14 +104,28 @@ export async function validateImageFile(
     bytes[10] === 0x42 &&
     bytes[11] === 0x50;
 
-  if (!isPng && !isJpeg && !isWebp) {
+  // Strict MIME-to-signature pairing
+  const matchesMime =
+    (blob.type === 'image/png' && isPng) ||
+    (blob.type === 'image/jpeg' && isJpeg) ||
+    (blob.type === 'image/webp' && isWebp);
+
+  if (!matchesMime) {
     return {
       valid: false,
-      reason: 'File header does not match a valid PNG, JPEG, or WebP image.',
+      reason: 'File header does not match its declared PNG, JPEG, or WebP type.',
     };
   }
 
-  return { valid: true };
+  return { valid: true, mime: blob.type };
+}
+
+export async function validateImageFile(
+  file: File,
+  maxBytes: number = MAX_QR_FILE_BYTES,
+): Promise<{ valid: true } | { valid: false; reason: string }> {
+  const res = await validateImageBlob(file, maxBytes);
+  return res.valid ? { valid: true } : res;
 }
 
 function openDb(): Promise<IDBDatabase | null> {
@@ -121,6 +146,7 @@ function openDb(): Promise<IDBDatabase | null> {
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => resolve(null);
+      request.onblocked = () => resolve(null);
     } catch {
       resolve(null);
     }
@@ -137,31 +163,49 @@ export async function loadStoredBill(
     try {
       const tx = db.transaction(STORE_BILLS, 'readonly');
       const req = tx.objectStore(STORE_BILLS).get(BILL_KEY);
+      let settled = false;
+      const finish = (val: { bill: BillState; expired: boolean } | null) => {
+        if (settled) return;
+        settled = true;
+        db.close();
+        resolve(val);
+      };
+
       req.onsuccess = async () => {
         const record = req.result as StoredBillRecord | undefined;
         db.close();
+        settled = true;
         if (!record || !record.bill) {
           resolve(null);
           return;
         }
-        const sanitized = validateAndSanitizeBill(record.bill);
-        if (!sanitized) {
-          await clearStoredBill();
+        try {
+          const sanitized = validateAndSanitizeBill(record.bill);
+          if (!sanitized) {
+            await clearStoredBill();
+            await clearHostQr();
+            resolve(null);
+            return;
+          }
+          const expiresAtValid = Number.isFinite(record.expiresAt);
+          if (
+            !expiresAtValid ||
+            now >= record.expiresAt ||
+            isBillExpired(sanitized.createdAt, now)
+          ) {
+            await clearStoredBill();
+            await clearHostQr();
+            resolve({ bill: sanitized, expired: true });
+            return;
+          }
+          resolve({ bill: sanitized, expired: false });
+        } catch {
           resolve(null);
-          return;
         }
-        if (now >= record.expiresAt || isBillExpired(sanitized.createdAt, now)) {
-          await clearStoredBill();
-          await clearHostQr();
-          resolve({ bill: sanitized, expired: true });
-          return;
-        }
-        resolve({ bill: sanitized, expired: false });
       };
-      req.onerror = () => {
-        db.close();
-        resolve(null);
-      };
+      req.onerror = () => finish(null);
+      tx.onerror = () => finish(null);
+      tx.onabort = () => finish(null);
     } catch {
       db.close();
       resolve(null);
@@ -169,9 +213,9 @@ export async function loadStoredBill(
   });
 }
 
-export async function saveStoredBill(bill: BillState): Promise<void> {
+export async function saveStoredBill(bill: BillState): Promise<boolean> {
   const db = await openDb();
-  if (!db) return;
+  if (!db) return false;
 
   return new Promise((resolve) => {
     try {
@@ -183,9 +227,40 @@ export async function saveStoredBill(bill: BillState): Promise<void> {
       tx.objectStore(STORE_BILLS).put(record, BILL_KEY);
       tx.oncomplete = () => {
         db.close();
+        resolve(true);
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve(false);
+      };
+      tx.onabort = () => {
+        db.close();
+        resolve(false);
+      };
+    } catch {
+      db.close();
+      resolve(false);
+    }
+  });
+}
+
+async function writeRecentBillsList(list: BillState[]): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_BILLS, 'readwrite');
+      tx.objectStore(STORE_BILLS).put(list, RECENT_BILLS_KEY);
+      tx.oncomplete = () => {
+        db.close();
         resolve();
       };
       tx.onerror = () => {
+        db.close();
+        resolve();
+      };
+      tx.onabort = () => {
         db.close();
         resolve();
       };
@@ -206,9 +281,18 @@ export async function loadRecentBills(
     try {
       const tx = db.transaction(STORE_BILLS, 'readonly');
       const req = tx.objectStore(STORE_BILLS).get(RECENT_BILLS_KEY);
-      req.onsuccess = () => {
+      let settled = false;
+      const finish = (val: BillState[]) => {
+        if (settled) return;
+        settled = true;
+        db.close();
+        resolve(val);
+      };
+
+      req.onsuccess = async () => {
         const list = Array.isArray(req.result) ? req.result : [];
         db.close();
+        settled = true;
         const valid: BillState[] = [];
         for (const entry of list) {
           const sanitized = validateAndSanitizeBill(entry);
@@ -216,12 +300,16 @@ export async function loadRecentBills(
             valid.push(sanitized);
           }
         }
-        resolve(valid.slice(0, MAX_RECENT_BILLS));
+        const trimmed = valid.slice(0, MAX_RECENT_BILLS);
+        // Prune expired/invalid records from disk immediately
+        if (trimmed.length !== list.length) {
+          await writeRecentBillsList(trimmed);
+        }
+        resolve(trimmed);
       };
-      req.onerror = () => {
-        db.close();
-        resolve([]);
-      };
+      req.onerror = () => finish([]);
+      tx.onerror = () => finish([]);
+      tx.onabort = () => finish([]);
     } catch {
       db.close();
       resolve([]);
@@ -238,27 +326,8 @@ export async function saveRecentBill(
     (b) => !(b.roomCode === bill.roomCode && b.createdAt === bill.createdAt),
   );
   const next = [bill, ...filtered].slice(0, MAX_RECENT_BILLS);
-
-  const db = await openDb();
-  if (!db) return next;
-
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(STORE_BILLS, 'readwrite');
-      tx.objectStore(STORE_BILLS).put(next, RECENT_BILLS_KEY);
-      tx.oncomplete = () => {
-        db.close();
-        resolve(next);
-      };
-      tx.onerror = () => {
-        db.close();
-        resolve(next);
-      };
-    } catch {
-      db.close();
-      resolve(next);
-    }
-  });
+  await writeRecentBillsList(next);
+  return next;
 }
 
 export async function clearStoredBill(): Promise<void> {
@@ -277,6 +346,10 @@ export async function clearStoredBill(): Promise<void> {
         db.close();
         resolve();
       };
+      tx.onabort = () => {
+        db.close();
+        resolve();
+      };
     } catch {
       db.close();
       resolve();
@@ -288,45 +361,66 @@ export async function loadHostQr(): Promise<Blob | null> {
   const db = await openDb();
   if (!db) return null;
 
-  return new Promise((resolve) => {
+  const rawBlob = await new Promise<Blob | null>((resolve) => {
     try {
       const tx = db.transaction(STORE_ASSETS, 'readonly');
       const req = tx.objectStore(STORE_ASSETS).get(QR_KEY);
-      req.onsuccess = () => {
-        const blob = req.result instanceof Blob ? req.result : null;
+      let settled = false;
+      const finish = (val: Blob | null) => {
+        if (settled) return;
+        settled = true;
         db.close();
-        resolve(blob);
+        resolve(val);
       };
-      req.onerror = () => {
-        db.close();
-        resolve(null);
-      };
+      req.onsuccess = () => finish(req.result instanceof Blob ? req.result : null);
+      req.onerror = () => finish(null);
+      tx.onerror = () => finish(null);
+      tx.onabort = () => finish(null);
     } catch {
       db.close();
       resolve(null);
     }
   });
+
+  if (!rawBlob) return null;
+
+  // Re-validate MIME, size, and magic bytes before exposing as a same-origin blob: URL
+  const check = await validateImageBlob(rawBlob, MAX_QR_FILE_BYTES);
+  if (!check.valid) {
+    await clearHostQr();
+    return null;
+  }
+
+  return new Blob([rawBlob], { type: check.mime });
 }
 
-export async function saveHostQr(blob: Blob): Promise<void> {
+export async function saveHostQr(blob: Blob): Promise<boolean> {
+  const check = await validateImageBlob(blob, MAX_QR_FILE_BYTES);
+  if (!check.valid) return false;
+
+  const cleanBlob = new Blob([blob], { type: check.mime });
   const db = await openDb();
-  if (!db) return;
+  if (!db) return false;
 
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_ASSETS, 'readwrite');
-      tx.objectStore(STORE_ASSETS).put(blob, QR_KEY);
+      tx.objectStore(STORE_ASSETS).put(cleanBlob, QR_KEY);
       tx.oncomplete = () => {
         db.close();
-        resolve();
+        resolve(true);
       };
       tx.onerror = () => {
         db.close();
-        resolve();
+        resolve(false);
+      };
+      tx.onabort = () => {
+        db.close();
+        resolve(false);
       };
     } catch {
       db.close();
-      resolve();
+      resolve(false);
     }
   });
 }
@@ -344,6 +438,10 @@ export async function clearHostQr(): Promise<void> {
         resolve();
       };
       tx.onerror = () => {
+        db.close();
+        resolve();
+      };
+      tx.onabort = () => {
         db.close();
         resolve();
       };

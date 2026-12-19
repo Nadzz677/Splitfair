@@ -104,8 +104,9 @@ export const DINER_PALETTE: readonly DinerColorToken[] = [
 ] as const;
 
 export function getDinerColor(colorIndex: number): DinerColorToken {
+  const numeric = Number.isFinite(colorIndex) ? Math.floor(colorIndex) : 0;
   const safeIndex =
-    ((Math.floor(colorIndex) % DINER_PALETTE.length) + DINER_PALETTE.length) %
+    ((numeric % DINER_PALETTE.length) + DINER_PALETTE.length) %
     DINER_PALETTE.length;
   return DINER_PALETTE[safeIndex];
 }

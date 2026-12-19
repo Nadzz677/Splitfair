@@ -52,9 +52,11 @@ export function ReceiptPreviewModal({
 
   const handleDownload = () => {
     if (!dataUrl) return;
+    const safeCode =
+      bill.roomCode.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 12) || 'table';
     const link = document.createElement('a');
     link.href = dataUrl;
-    link.download = `SplitFair-Table-${bill.roomCode}.png`;
+    link.download = `SplitFair-Table-${safeCode}.png`;
     link.click();
   };
 

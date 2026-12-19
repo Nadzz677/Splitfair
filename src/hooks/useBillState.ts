@@ -91,17 +91,6 @@ export function useBillState() {
       if (cancelled) return;
       setRecentBills(recent);
 
-      // Only load Host QR after confirming the stored bill has not expired
-      if (!stored?.expired) {
-        const storedQr = await loadHostQr();
-        if (cancelled) return;
-        if (storedQr) {
-          const nextUrl = URL.createObjectURL(storedQr);
-          qrUrlRef.current = nextUrl;
-          setQrUrl(nextUrl);
-        }
-      }
-
       const rawHash = window.location.hash;
       if (rawHash && rawHash.startsWith('#s=')) {
         const decoded = decodeBillFromHash(rawHash);
@@ -131,6 +120,20 @@ export function useBillState() {
           return;
         } else if (decoded.error) {
           showToast(decoded.error, { tone: 'error' });
+        }
+      }
+
+      // Only load local Host QR when viewing the user's own non-expired table (never leak onto a friend's shared link)
+      if (!stored?.expired) {
+        const storedQr = await loadHostQr();
+        if (cancelled) return;
+        if (storedQr) {
+          if (qrUrlRef.current) {
+            URL.revokeObjectURL(qrUrlRef.current);
+          }
+          const nextUrl = URL.createObjectURL(storedQr);
+          qrUrlRef.current = nextUrl;
+          setQrUrl(nextUrl);
         }
       }
 
@@ -165,11 +168,20 @@ export function useBillState() {
     };
   }, [showToast]);
 
-  // Persist bill changes to IndexedDB after initial hydration
+  // Persist bill changes to IndexedDB with short debounce after initial hydration
   useEffect(() => {
     if (!isHydrated) return;
-    void saveStoredBill(bill);
-    void saveRecentBill(bill).then((updated) => setRecentBills(updated));
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void saveStoredBill(bill);
+      void saveRecentBill(bill).then((updated) => {
+        if (!cancelled) setRecentBills(updated);
+      });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [bill, isHydrated]);
 
   const summary = useMemo(() => calculateBillSummary(bill), [bill]);
@@ -218,24 +230,29 @@ export function useBillState() {
 
   const setItemClaimWeight = useCallback(
     (itemId: string, dinerId: string, weight: number) => {
-      const clamped = Math.min(20, Math.max(1, Math.round(weight)));
-      setBill((prev) => ({
-        ...prev,
-        items: prev.items.map((item) => {
-          if (item.id !== itemId) return item;
-          const claimedBy = item.claimedBy.includes(dinerId)
-            ? item.claimedBy
-            : [...item.claimedBy, dinerId];
-          return {
-            ...item,
-            claimedBy,
-            claimWeights: {
-              ...(item.claimWeights ?? {}),
-              [dinerId]: clamped,
-            },
-          };
-        }),
-      }));
+      const clamped = Number.isFinite(weight)
+        ? Math.min(20, Math.max(1, Math.round(weight)))
+        : 1;
+      setBill((prev) => {
+        if (!prev.diners.some((d) => d.id === dinerId)) return prev;
+        return {
+          ...prev,
+          items: prev.items.map((item) => {
+            if (item.id !== itemId) return item;
+            const claimedBy = item.claimedBy.includes(dinerId)
+              ? item.claimedBy
+              : [...item.claimedBy, dinerId];
+            return {
+              ...item,
+              claimedBy,
+              claimWeights: {
+                ...(item.claimWeights ?? {}),
+                [dinerId]: clamped,
+              },
+            };
+          }),
+        };
+      });
     },
     [],
   );
@@ -243,7 +260,9 @@ export function useBillState() {
   const addItem = useCallback((name: string, amountCents: number) => {
     const cleaned = name.trim().slice(0, 80);
     if (!cleaned) return;
-    const safeAmount = Math.max(0, Math.round(amountCents));
+    const safeAmount = Number.isFinite(amountCents)
+      ? Math.min(1_000_000_000, Math.max(0, Math.round(amountCents)))
+      : 0;
 
     setBill((prev) => {
       if (prev.items.length >= 100) return prev;
@@ -568,7 +587,13 @@ export function useBillState() {
         return false;
       }
 
-      await saveHostQr(file);
+      const saved = await saveHostQr(file);
+      if (!saved) {
+        setQrError(
+          'Could not save QR image in local browser storage (storage quota may be full).',
+        );
+        return false;
+      }
       if (qrUrlRef.current) {
         URL.revokeObjectURL(qrUrlRef.current);
       }
